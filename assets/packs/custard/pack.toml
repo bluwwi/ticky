@@ -1,0 +1,6 @@
+id = "custard"
+name = "Custard"
+author = "Thockly"
+color = "ffda89"
+description = "Soft, mellow strokes with a little extra sustain."
+bank = "keys.tkb"

@@ -1,4 +1,5 @@
 use crate::audio::{AudioHandle, Clip, Hit};
+use crate::bank::Bank;
 use crate::packs::Pack;
 use crate::PreviewKey;
 use std::collections::HashSet;
@@ -6,19 +7,19 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
-use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_RETURN, VK_SPACE};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
-    UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLMHF_INJECTED, MSG,
-    MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN,
-    WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_SYSKEYUP,
-    WM_XBUTTONDOWN, XBUTTON1,
+    UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED,
+    LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP,
+    WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
+    WM_SYSKEYUP, WM_XBUTTONDOWN, XBUTTON1,
 };
 
 static ENGINE: OnceLock<Arc<Engine>> = OnceLock::new();
 
 #[derive(Default)]
 struct SampleSet {
+    bank: Bank,
     key_down: Vec<Clip>,
     key_up: Vec<Clip>,
     space: Vec<Clip>,
@@ -37,60 +38,69 @@ struct SampleSet {
 
 impl SampleSet {
     fn from_pack(pack: &Pack) -> Self {
+        let bank = pack
+            .manifest
+            .bank
+            .as_ref()
+            .and_then(|file| {
+                Bank::load(&pack.dir.join(file))
+                    .map_err(|err| eprintln!("ticky: {file}: {err}"))
+                    .ok()
+            })
+            .unwrap_or_default();
         let load = |list: &[String]| -> Vec<Clip> {
             list.iter()
                 .filter_map(|relative| load_sample(&pack.dir, relative))
                 .collect()
         };
         let sounds = &pack.manifest.sounds;
+        // The imported banks only contain keys. Share Orange's button and wheel recordings.
+        let pointer = if pack.manifest.bank.is_some() {
+            crate::packs::load_packs()
+                .into_iter()
+                .find(|p| p.manifest.id == crate::packs::DEFAULT_PACK)
+        } else {
+            None
+        };
+        let pointer = pointer.as_ref().unwrap_or(pack);
+        let mouse = &pointer.manifest.sounds;
+        let clicks = |list: &[String]| -> Vec<Clip> {
+            list.iter()
+                .filter_map(|path| load_sample(&pointer.dir, path))
+                .collect()
+        };
 
         Self {
+            bank,
             key_down: load(&sounds.key_down),
             key_up: load(&sounds.key_up),
             space: load(&sounds.space),
             enter: load(&sounds.enter),
             backspace: load(&sounds.backspace),
-            mouse_left: load(&sounds.mouse_left),
-            mouse_right: load(&sounds.mouse_right),
-            mouse_middle: load(&sounds.mouse_middle),
-            mouse_back: load(&sounds.mouse_back),
-            mouse_forward: load(&sounds.mouse_forward),
-            wheel_up: load(&sounds.mouse_wheel_up),
-            wheel_down: load(&sounds.mouse_wheel_down),
-            wheel_left: load(&sounds.mouse_wheel_left),
-            wheel_right: load(&sounds.mouse_wheel_right),
+            mouse_left: clicks(&mouse.mouse_left),
+            mouse_right: clicks(&mouse.mouse_right),
+            mouse_middle: clicks(&mouse.mouse_middle),
+            mouse_back: clicks(&mouse.mouse_back),
+            mouse_forward: clicks(&mouse.mouse_forward),
+            wheel_up: clicks(&mouse.mouse_wheel_up),
+            wheel_down: clicks(&mouse.mouse_wheel_down),
+            wheel_left: clicks(&mouse.mouse_wheel_left),
+            wheel_right: clicks(&mouse.mouse_wheel_right),
         }
     }
 
-    fn key_samples(&self, key: PreviewKey) -> &[Clip] {
-        match key {
-            PreviewKey::Space if !self.space.is_empty() => &self.space,
-            PreviewKey::Enter if !self.enter.is_empty() => &self.enter,
-            PreviewKey::Backspace if !self.backspace.is_empty() => &self.backspace,
+    fn key_samples(&self, vk: u32, up: bool) -> (&[Clip], f32) {
+        if let Some(hit) = self.bank.lookup(vk, up) {
+            return hit;
+        }
+        let list = match vk {
+            _ if up => &self.key_up,
+            32 if !self.space.is_empty() => &self.space,
+            13 | 269 if !self.enter.is_empty() => &self.enter,
+            8 if !self.backspace.is_empty() => &self.backspace,
             _ => &self.key_down,
-        }
-    }
-
-    fn count(&self) -> usize {
-        [
-            &self.key_down,
-            &self.key_up,
-            &self.space,
-            &self.enter,
-            &self.backspace,
-            &self.mouse_left,
-            &self.mouse_right,
-            &self.mouse_middle,
-            &self.mouse_back,
-            &self.mouse_forward,
-            &self.wheel_up,
-            &self.wheel_down,
-            &self.wheel_left,
-            &self.wheel_right,
-        ]
-        .into_iter()
-        .map(Vec::len)
-        .sum()
+        };
+        (list, 0.0)
     }
 }
 
@@ -139,21 +149,26 @@ impl Engine {
         self.muted.store(muted, Ordering::Relaxed);
     }
 
-    pub fn set_pack(&self, pack: Option<&Pack>) -> usize {
+    pub fn set_pack(&self, pack: Option<&Pack>) {
         let samples = pack.map(SampleSet::from_pack).unwrap_or_default();
-        let count = samples.count();
         *self.samples.write().unwrap() = samples;
-        count
     }
 
     pub fn preview(&self, key: PreviewKey) -> Result<(), String> {
         let samples = self.samples.read().unwrap();
-        let bytes = Self::pick(&self.cursor, samples.key_samples(key))
-            .or_else(|| Self::pick(&self.cursor, &samples.key_up))
-            .or_else(|| Self::pick(&self.cursor, &samples.enter))
+        let vk = match key {
+            PreviewKey::Space => 32,
+            PreviewKey::Enter => 13,
+            PreviewKey::Backspace => 8,
+            PreviewKey::Tap => 65,
+        };
+        let (list, pan) = samples.key_samples(vk, false);
+        let clip = Self::pick(&self.cursor, list)
             .or_else(|| Self::pick(&self.cursor, &samples.mouse_left))
             .ok_or_else(|| "This pack has no playable samples".to_string())?;
-        self.audio.play(Hit::new(bytes, 1.0));
+        let mut hit = Hit::new(clip, 1.0);
+        hit.pan = pan * 0.45;
+        self.audio.play(hit);
         Ok(())
     }
 
@@ -183,8 +198,9 @@ impl Engine {
                 return;
             }
         } else {
-            pressed.remove(&vk);
-            return;
+            if !pressed.remove(&vk) {
+                return;
+            }
         }
         drop(pressed);
 
@@ -193,16 +209,12 @@ impl Engine {
         }
 
         let samples = self.samples.read().unwrap();
-        let key = if vk == VK_SPACE.0 as u32 {
-            PreviewKey::Space
-        } else if vk == VK_RETURN.0 as u32 {
-            PreviewKey::Enter
-        } else if vk == VK_BACK.0 as u32 {
-            PreviewKey::Backspace
-        } else {
-            PreviewKey::Tap
-        };
-        self.emit(samples.key_samples(key));
+        let (list, pan) = samples.key_samples(vk, !down);
+        if let Some(clip) = Self::pick(&self.cursor, list) {
+            let mut hit = Hit::new(clip, if down { 1.0 } else { 0.58 });
+            hit.pan = pan * 0.45;
+            self.audio.play(hit);
+        }
     }
 
     fn on_mouse(&self, message: u32, mouse_data: u32) {
@@ -304,7 +316,12 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
 
             if down || up {
                 if let Some(engine) = ENGINE.get() {
-                    engine.on_key(info.vkCode, down);
+                    let vk = if info.vkCode == 13 && info.flags.0 & LLKHF_EXTENDED.0 != 0 {
+                        269 // Separate numpad Enter from main Enter.
+                    } else {
+                        info.vkCode
+                    };
+                    engine.on_key(vk, down);
                 }
             }
         }

@@ -2,6 +2,7 @@
 
 mod audio;
 mod autostart;
+mod bank;
 mod config;
 mod hooks;
 mod notifications;

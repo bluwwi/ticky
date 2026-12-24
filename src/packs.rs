@@ -39,6 +39,7 @@ pub struct Sounds {
 pub struct PackManifest {
     pub id: String,
     pub name: String,
+    pub bank: Option<String>,
     #[serde(default)]
     pub author: String,
     #[serde(default)]

@@ -1,0 +1,6 @@
+id = "velvet"
+name = "Velvet"
+author = "Thockly"
+color = "f3a7ca"
+description = "A warm, even stroke with very little click."
+bank = "keys.tkb"
