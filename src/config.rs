@@ -56,6 +56,9 @@ impl Default for Playback {
 #[serde(default)]
 pub struct Config {
     pub active_pack: String,
+    pub mouse_pack: String,
+    pub mouse_volume: Option<f32>,
+    pub mouse_profiles: BTreeMap<String, Tuning>,
     pub sound_enabled: bool,
     pub muted: bool,
     // Older versions saved a guessed output_device even in automatic mode.
@@ -71,6 +74,9 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             active_pack: crate::packs::DEFAULT_PACK.to_owned(),
+            mouse_pack: crate::packs::DEFAULT_PACK.to_owned(),
+            mouse_volume: None,
+            mouse_profiles: BTreeMap::new(),
             sound_enabled: true,
             muted: false,
             output_override: None,
@@ -97,6 +103,17 @@ impl Config {
             .unwrap_or_default()
     }
 
+    pub fn mouse_tuning(&self) -> Tuning {
+        self.mouse_profiles
+            .get(&self.mouse_pack)
+            .copied()
+            .unwrap_or_default()
+    }
+
+    pub fn mouse_gain(&self) -> f32 {
+        self.mouse_volume.unwrap_or(self.playback.volume)
+    }
+
     pub fn load() -> Self {
         let text = fs::read_to_string(config_path()).unwrap_or_default();
         Self::from_toml(&text)
@@ -119,7 +136,18 @@ impl Config {
         if playback.scroll_style >= 6 {
             playback.scroll_style = 0;
         }
-        for tuning in config.profiles.values_mut() {
+        // Older configs had one shared volume. Copy it once before the controls diverge.
+        config.mouse_volume = Some(bounded(
+            config.mouse_volume.unwrap_or(playback.volume),
+            0.,
+            MAX_VOLUME,
+            playback.volume,
+        ));
+        for tuning in config
+            .profiles
+            .values_mut()
+            .chain(config.mouse_profiles.values_mut())
+        {
             tuning.pitch = bounded(tuning.pitch, -12., 12., 0.);
             tuning.tone = bounded(tuning.tone, -100., 100., 0.);
             tuning.width = bounded(tuning.width, 0., 1., 0.45);
@@ -156,6 +184,39 @@ mod tests {
             let text = format!("[playback]\nvolume = {value}");
             assert_eq!(Config::from_toml(&text).playback.volume, expected);
         }
+    }
+
+    #[test]
+    fn keyboard_and_mouse_settings_survive_migration_and_reload() {
+        let mut config = Config::from_toml("[playback]\nvolume = 1.5");
+        assert_eq!(config.mouse_gain(), 1.5);
+        config.playback.volume = 0.75;
+        assert_eq!(config.mouse_gain(), 1.5);
+        config.active_pack = "bamboo".into();
+        config.mouse_pack = "fx-glass_001".into();
+        config
+            .profiles
+            .entry(config.active_pack.clone())
+            .or_default()
+            .pitch = 3.;
+        config
+            .mouse_profiles
+            .entry(config.mouse_pack.clone())
+            .or_default()
+            .pitch = -4.;
+        let mut saved = Config::from_toml(&toml::to_string_pretty(&config).unwrap());
+        assert_eq!(saved.active_pack, "bamboo");
+        assert_eq!(saved.mouse_pack, "fx-glass_001");
+        assert_eq!(saved.playback.volume, 0.75);
+        assert_eq!(saved.mouse_gain(), 1.5);
+        assert_eq!(saved.tuning().pitch, 3.);
+        assert_eq!(saved.mouse_tuning().pitch, -4.);
+        saved.mouse_pack.clone_from(&saved.active_pack);
+        assert_eq!(saved.mouse_tuning(), Tuning::default());
+        assert_eq!(
+            Config::from_toml("mouse_volume = 4.0").mouse_gain(),
+            MAX_VOLUME
+        );
     }
 
     #[test]
