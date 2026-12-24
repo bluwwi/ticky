@@ -51,7 +51,7 @@ The sound packs come with the repository. For an optimized build, run `cargo bui
 <details>
 <summary><strong>Settings and troubleshooting</strong></summary>
 
-- **No sound?** Check **Sounds on**, the device switch in **Settings**, and **Audio output**. Try **Preview** to test the output independently of live typing.
+- **No sound?** Check **Sounds on**, the device switch in **Settings**, and **Audio output**. Click an on-screen key to test the output independently of live typing.
 - **Keys overlap when typing fast?** Turn on **Fast typing smoothing** in **Tuning**.
 - **Hearing distortion?** Each volume slider goes up to 200%. Bring it back to the center mark for 100%.
 - **Looking for your settings?** Open `%APPDATA%\Ticky\config.toml`.

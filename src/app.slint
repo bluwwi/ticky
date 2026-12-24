@@ -743,37 +743,6 @@ export component AppWindow inherits Window {
                     activate => { root.choose-device(true); root.page = 0; }
                     pick(i) => { root.select-pack(i); }
                 }
-                Control {
-                    label: "Preview";
-                    preview-id: 310;
-                    enabled: root.has-pack && root.connected;
-                    cross-axis-self-alignment: end;
-                    width: 118px;
-                    height: 42px;
-                    border-radius: 11px;
-                    background: self.down ? #b4360c : self.hovered ? #ff6a3a : Theme.orange;
-                    opacity: self.enabled ? 1 : 0.45;
-                    activate => { root.play-selected(); }
-                    HorizontalLayout {
-                        padding-left: 18px;
-                        spacing: 9px;
-                        Path {
-                            width: 11px;
-                            cross-axis-self-alignment: center;
-                            height: 14px;
-                            fill: #120c09;
-                            commands: "M0 0 L11 7 L0 14 Z";
-                        }
-                        Text {
-                            text: "Preview";
-                            font-size: 14px;
-                            font-weight: 800;
-                            color: #120c09;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                        }
-                    }
-                }
             }
             Rectangle {
                 vertical-stretch: 1;

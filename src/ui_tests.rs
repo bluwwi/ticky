@@ -81,7 +81,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     for (x, y, inside) in [
         (290., 452., true),
         (110., 554., false),
-        (820., 141., true),
+        (820., 141., false),
         (110., 554., false),
     ] {
         screen.dispatch_event(WindowEvent::PointerMoved {
@@ -130,8 +130,6 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         click(x, y);
         expected.extend([(code, false), (code, true)]);
     }
-    click(820., 141.);
-    expected.push((65, false));
     assert_eq!(*previews.borrow(), expected);
     let weak = window.as_weak();
     window.on_choose_device(move |mouse| weak.upgrade().unwrap().set_editing_mouse(mouse));
@@ -177,9 +175,10 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     let picked = Rc::new(std::cell::Cell::new(None));
     let result = picked.clone();
     window.on_select_pack(move |index| result.set(Some(index)));
-    click(532., 155.);
+    // The mouse selector now fills the space previously used by Preview.
+    click(820., 141.);
     render(910, 758);
-    click(532., 176.);
+    click(820., 176.);
     assert!(window.get_editing_mouse());
     assert_eq!(picked.take(), Some(1));
     select_sound(&window, &mut config, &packs, 1).unwrap();
@@ -190,7 +189,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     window.set_pitch(-4.);
     read_settings(&window, &mut config);
     render(910, 758);
-    click(820., 141.);
+    shortcut("p");
     click(280., 291.);
     click(545., 382.);
     assert_eq!(
@@ -220,7 +219,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     key(Key::Escape.into());
     assert_eq!(picked.take(), None);
     // Switching the preview via the labels preserves both select values.
-    click(451., 101.);
+    click(520., 101.);
     assert!(window.get_editing_mouse());
     click(80., 101.);
     assert!(!window.get_editing_mouse());

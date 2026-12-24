@@ -12,7 +12,7 @@ The on-screen keys move when you click them or type with Ticky focused. Keyboard
 
 ## Controls
 
-- **Preview** plays the A key or a left click for the selected device. Click any of the 104 keys, including Home, PgUp, PgDn and the numeric keypad, or use the on-screen mouse to try other inputs. The Sounds switch pauses live input while leaving previews available.
+- **Ctrl+P** or **More options → Preview sound** plays the A key or a left click for the selected device. Click any of the 104 keys, including Home, PgUp, PgDn and the numeric keypad, or use the on-screen mouse to try other inputs. The Sounds switch pauses live input while leaving previews available.
 - **Audio output** routes both devices to the same endpoint. Automatic follows the Windows default. A pinned device can fall back to the default until it reconnects.
 - **Tuning** saves tone, pitch and stereo width separately for each sound on each device. Reset tuning affects only that combination. Fast typing smoothing applies to the keyboard.
 - **Settings** controls keyboard sounds, mouse buttons and scroll ticks separately. Release sounds apply to keys and buttons. Click and scroll styles modify the selected mouse sound. Start minimized opens the app minimized on the Windows taskbar.
