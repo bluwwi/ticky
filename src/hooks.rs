@@ -233,30 +233,34 @@ impl ScrollGate {
         if amount == 0 {
             return None;
         }
-        let (threshold, speed_min, interval) = if amount % 120 != 0 {
-            (16, 0.22, 18)
-        } else {
-            (36, 0.70, 10)
-        };
+        let fine = amount % 120 != 0;
+        let (threshold, speed_min, interval) = if fine { (16, 0.22, 18) } else { (36, 0.70, 10) };
         let elapsed = self
             .last_input
             .replace(now)
             .map_or(16, |t| now.duration_since(t).as_millis().max(1));
-        let speed = (amount as u128 / elapsed) as f32;
-        if speed < speed_min && (amount as f32) < threshold as f32 * 0.3 {
-            return None;
+        // Precision touchpads can send one unit per message. Accumulate these
+        // before rate limiting, without carrying wheel detents into the next swipe.
+        if elapsed > 150 || !fine {
+            self.accumulated = 0;
         }
         self.accumulated = self.accumulated.saturating_add(amount);
+        let speed = amount as f32 / elapsed as f32;
         let since = self
             .last_tick
             .map_or(interval, |t| now.duration_since(t).as_millis());
-        if self.accumulated < threshold || since < interval {
+        let ready = self.accumulated >= threshold;
+        self.accumulated = if fine {
+            self.accumulated % threshold
+        } else {
+            0
+        };
+        if !ready || since < interval {
             return None;
         }
-        self.accumulated -= threshold;
         self.last_tick = Some(now);
         let magnitude = (threshold as f32 / 22.).min(1.);
-        let velocity = ((threshold as u128 / elapsed.min(since)) as f32 / 2.4).min(1.);
+        let velocity = (threshold as f32 / elapsed.min(since) as f32 / 2.4).min(1.);
         let base = 0.14 + 0.86 * magnitude.max(velocity * 0.9).powf(1.35);
         Some((base * (speed / (speed_min * 2.2)).clamp(0.5, 1.)).clamp(0.12, 1.))
     }
@@ -726,12 +730,54 @@ mod tests {
         let mut horizontal = ScrollGate::default();
         let t = Instant::now();
         assert!(vertical.tick(120, t).is_some());
-        assert_eq!(vertical.accumulated, 84);
+        assert_eq!(vertical.accumulated, 0);
         assert!(vertical.tick(-120, t + Duration::from_millis(9)).is_none());
         assert!(horizontal.tick(8, t).is_none());
         assert!(horizontal.tick(-8, t + Duration::from_millis(20)).is_some());
         assert_eq!(horizontal.accumulated, 0);
         assert!(vertical.tick(0, t + Duration::from_millis(25)).is_none());
+    }
+
+    #[test]
+    fn touchpad_taps_and_fine_scroll_use_the_shared_mouse_controls() {
+        let (audio, played) = AudioHandle::test_output();
+        let engine = Engine::new(audio);
+        let packs = crate::packs::load_packs();
+        engine.set_mouse_pack(packs.first());
+        let mut config = Config::default();
+        engine.configure(&config);
+        for tap in [WM_LBUTTONDOWN, WM_RBUTTONDOWN] {
+            engine.on_mouse(tap, 0, 100);
+            assert!(played());
+        }
+        config.playback.mouse = false;
+        engine.configure(&config);
+        engine.on_mouse(WM_LBUTTONDOWN, 0, 100);
+        assert!(!played());
+        for axis in [WM_MOUSEWHEEL, WM_MOUSEHWHEEL] {
+            for _ in 0..16 {
+                engine.on_mouse(axis, 1 << 16, 100);
+            }
+            assert!(played());
+            assert!(!played());
+        }
+        config.playback.scroll = false;
+        engine.configure(&config);
+        engine.on_mouse(WM_MOUSEWHEEL, 120 << 16, 100);
+        assert!(!played());
+    }
+
+    #[test]
+    fn slow_trackpad_gestures_do_not_share_remainders_across_pauses() {
+        let mut gate = ScrollGate::default();
+        let t = Instant::now();
+        assert!(gate.tick(15, t).is_none());
+        for i in 0..15 {
+            assert!(gate
+                .tick(1, t + Duration::from_millis(300 + i * 8))
+                .is_none());
+        }
+        assert!(gate.tick(1, t + Duration::from_millis(420)).is_some());
     }
 
     #[test]
