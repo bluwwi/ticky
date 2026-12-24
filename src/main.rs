@@ -50,11 +50,16 @@ fn main() -> Result<(), slint::PlatformError> {
     window.set_current_pack(active as i32);
     window.set_output_override(config.output_override.clone().unwrap_or_default().into());
     let weak = window.as_weak();
-    let audio = audio::AudioHandle::spawn(config.output_override, move |state| {
+    let audio = audio::AudioHandle::spawn(config.output_override.clone(), move |state| {
         let _ = weak.upgrade_in_event_loop(move |window| show_output(&window, state));
     });
     let engine = Arc::new(hooks::Engine::new(audio));
-    engine.set_flags(config.sound_enabled, config.muted);
+    config.autostart = Some(autostart);
+    if let Some(pack) = loaded.get(active) {
+        config.active_pack.clone_from(&pack.manifest.id);
+    }
+    engine.configure(&config);
+    let settings = Rc::new(RefCell::new(config));
     engine.set_pack(loaded.get(active));
     hooks::start(engine.clone());
 
@@ -68,6 +73,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let weak = window.as_weak();
 
     window.on_select_pack({
+        let settings = settings.clone();
         let weak = weak.clone();
         let packs = packs.clone();
         let engine = engine.clone();
@@ -82,11 +88,12 @@ fn main() -> Result<(), slint::PlatformError> {
             };
             window.set_current_pack(index);
             engine.set_pack(Some(pack));
-            save_config(&window, &packs, &engine);
+            save_config(&window, &packs, &engine, &mut settings.borrow_mut());
         }
     });
 
     window.on_select_output({
+        let settings = settings.clone();
         let weak = weak.clone();
         let packs = packs.clone();
         let engine = engine.clone();
@@ -96,11 +103,17 @@ fn main() -> Result<(), slint::PlatformError> {
             window.set_output_override(choice.clone().unwrap_or_default().into());
             window.set_output_device_index(index);
             engine.select_output(choice);
-            save_config(&window, &packs.borrow(), &engine);
+            save_config(
+                &window,
+                &packs.borrow(),
+                &engine,
+                &mut settings.borrow_mut(),
+            );
         }
     });
 
     window.on_apply({
+        let settings = settings.clone();
         let weak = weak.clone();
         let packs = packs.clone();
         let engine = engine.clone();
@@ -108,7 +121,12 @@ fn main() -> Result<(), slint::PlatformError> {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            save_config(&window, &packs.borrow(), &engine);
+            save_config(
+                &window,
+                &packs.borrow(),
+                &engine,
+                &mut settings.borrow_mut(),
+            );
         }
     });
 
@@ -139,6 +157,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     window.on_reload_packs({
+        let settings = settings.clone();
         let weak = weak.clone();
         let packs = packs.clone();
         let engine = engine.clone();
@@ -161,6 +180,11 @@ fn main() -> Result<(), slint::PlatformError> {
             window.set_current_pack(idx as i32);
             engine.set_pack(reloaded.get(idx));
             *packs.borrow_mut() = reloaded;
+            let mut config = settings.borrow_mut();
+            if let Some(pack) = packs.borrow().get(idx) {
+                config.active_pack.clone_from(&pack.manifest.id);
+                engine.configure(&config);
+            }
             window.set_status(format!("Reloaded {count} sound packs").into());
         }
     });
@@ -273,42 +297,31 @@ fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
     window.set_packs(ModelRc::new(VecModel::from(items)));
 }
 
-fn save_config(window: &AppWindow, packs: &[packs::Pack], engine: &hooks::Engine) {
-    let idx = window.get_current_pack().max(0) as usize;
-    let sound_enabled = window.get_sound_enabled();
-    let muted = window.get_muted();
-    let autostart = window.get_autostart_enabled();
+fn save_config(
+    window: &AppWindow,
+    packs: &[packs::Pack],
+    engine: &hooks::Engine,
+    config: &mut config::Config,
+) {
+    if let Some(pack) = packs.get(window.get_current_pack() as usize) {
+        config.active_pack.clone_from(&pack.manifest.id);
+    }
+    config.sound_enabled = window.get_sound_enabled();
+    config.muted = window.get_muted();
     let selected = window.get_output_override();
-    let output_override = (!selected.is_empty()).then(|| selected.to_string());
-
-    engine.set_flags(sound_enabled, muted);
-
-    let config = config::Config {
-        active_pack: packs
-            .get(idx)
-            .map(|pack| pack.manifest.id.clone())
-            .unwrap_or_default(),
-        sound_enabled,
-        muted,
-        output_override,
-        autostart: Some(autostart),
-    };
-
-    match config.save() {
-        Ok(()) => {
-            let name = packs
-                .get(idx)
-                .map(|pack| pack.manifest.name.as_str())
-                .unwrap_or("settings");
-            match autostart::set_enabled(autostart) {
-                Ok(()) => {
-                    window.set_status("Settings saved".into());
-                }
-                Err(err) => {
-                    window.set_status(format!("Saved {name}, but startup failed: {err}").into());
-                }
-            }
+    config.output_override = (!selected.is_empty()).then(|| selected.to_string());
+    engine.configure(config);
+    let autostart = window.get_autostart_enabled();
+    if config.autostart != Some(autostart) {
+        if let Err(err) = autostart::set_enabled(autostart) {
+            window.set_autostart_enabled(!autostart);
+            window.set_status(format!("Startup setting failed: {err}").into());
+            return;
         }
+        config.autostart = Some(autostart);
+    }
+    match config.save() {
+        Ok(()) => window.set_status("Settings saved".into()),
         Err(err) => window.set_status(format!("Save failed: {err}").into()),
     }
 }

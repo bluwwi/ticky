@@ -1,5 +1,6 @@
 use crate::audio::{AudioHandle, Clip, Hit};
 use crate::bank::Bank;
+use crate::config::{Config, Playback, Tuning};
 use crate::packs::Pack;
 use crate::PreviewKey;
 use std::collections::HashSet;
@@ -117,7 +118,7 @@ fn load_sample(dir: &Path, relative: &str) -> Option<Clip> {
 
 pub struct Engine {
     enabled: AtomicBool,
-    muted: AtomicBool,
+    settings: RwLock<(Playback, Tuning)>,
     cursor: AtomicUsize,
     pressed: Mutex<HashSet<u32>>,
     samples: RwLock<SampleSet>,
@@ -128,7 +129,7 @@ impl Engine {
     pub fn new(audio: AudioHandle) -> Self {
         Self {
             enabled: AtomicBool::new(true),
-            muted: AtomicBool::new(false),
+            settings: RwLock::default(),
             cursor: AtomicUsize::new(0),
             pressed: Mutex::new(HashSet::new()),
             samples: RwLock::new(SampleSet::default()),
@@ -144,9 +145,10 @@ impl Engine {
         self.audio.shutdown();
     }
 
-    pub fn set_flags(&self, enabled: bool, muted: bool) {
-        self.enabled.store(enabled, Ordering::Relaxed);
-        self.muted.store(muted, Ordering::Relaxed);
+    pub fn configure(&self, config: &Config) {
+        *self.settings.write().unwrap() = (config.playback, config.tuning());
+        self.enabled
+            .store(config.sound_enabled && !config.muted, Ordering::Relaxed);
     }
 
     pub fn set_pack(&self, pack: Option<&Pack>) {
@@ -166,14 +168,17 @@ impl Engine {
         let clip = Self::pick(&self.cursor, list)
             .or_else(|| Self::pick(&self.cursor, &samples.mouse_left))
             .ok_or_else(|| "This pack has no playable samples".to_string())?;
-        let mut hit = Hit::new(clip, 1.0);
-        hit.pan = pan * 0.45;
+        let (playback, tuning) = *self.settings.read().unwrap();
+        let mut hit = Hit::new(clip, playback.volume);
+        hit.pan = pan * tuning.width;
+        hit.pitch = tuning.pitch;
+        hit.tone = tuning.tone;
         self.audio.play(hit);
         Ok(())
     }
 
     fn is_active(&self) -> bool {
-        self.enabled.load(Ordering::Relaxed) && !self.muted.load(Ordering::Relaxed)
+        self.enabled.load(Ordering::Relaxed)
     }
 
     fn pick(cursor: &AtomicUsize, list: &[Clip]) -> Option<Clip> {
@@ -187,7 +192,8 @@ impl Engine {
 
     fn emit(&self, list: &[Clip]) {
         if let Some(bytes) = Self::pick(&self.cursor, list) {
-            self.audio.play(Hit::new(bytes, 1.0));
+            self.audio
+                .play(Hit::new(bytes, self.settings.read().unwrap().0.volume));
         }
     }
 
@@ -209,10 +215,16 @@ impl Engine {
         }
 
         let samples = self.samples.read().unwrap();
+        let (playback, tuning) = *self.settings.read().unwrap();
+        if !playback.keyboard || (!down && !playback.releases) {
+            return;
+        }
         let (list, pan) = samples.key_samples(vk, !down);
         if let Some(clip) = Self::pick(&self.cursor, list) {
-            let mut hit = Hit::new(clip, if down { 1.0 } else { 0.58 });
-            hit.pan = pan * 0.45;
+            let mut hit = Hit::new(clip, playback.volume * if down { 1.0 } else { 0.58 });
+            hit.pan = pan * tuning.width;
+            hit.pitch = tuning.pitch;
+            hit.tone = tuning.tone;
             self.audio.play(hit);
         }
     }
@@ -223,6 +235,14 @@ impl Engine {
         }
 
         let samples = self.samples.read().unwrap();
+        let playback = self.settings.read().unwrap().0;
+        if !(if matches!(message, WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
+            playback.scroll
+        } else {
+            playback.mouse
+        }) {
+            return;
+        }
         let list = match message {
             WM_LBUTTONDOWN => &samples.mouse_left,
             WM_RBUTTONDOWN => &samples.mouse_right,
