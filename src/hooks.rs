@@ -3,10 +3,11 @@ use crate::bank::Bank;
 use crate::config::{Config, Playback, Tuning};
 use crate::packs::Pack;
 use crate::PreviewKey;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
@@ -116,11 +117,57 @@ fn load_sample(dir: &Path, relative: &str) -> Option<Clip> {
     }
 }
 
+#[derive(Default)]
+struct Typing {
+    held: HashSet<u32>,
+    last: HashMap<(u32, bool), Instant>,
+    recent: VecDeque<Instant>,
+}
+
+impl Typing {
+    fn transition(&mut self, vk: u32, down: bool) -> bool {
+        if down {
+            self.held.insert(vk)
+        } else {
+            self.held.remove(&vk)
+        }
+    }
+
+    fn dynamics(&mut self, vk: u32, up: bool, now: Instant, smooth: bool) -> Option<(f32, f32)> {
+        if self
+            .last
+            .get(&(vk, up))
+            .is_some_and(|last| now.duration_since(*last) < Duration::from_millis(18))
+        {
+            return None;
+        }
+        self.last.insert((vk, up), now);
+        while self
+            .recent
+            .front()
+            .is_some_and(|t| now.duration_since(*t) > Duration::from_millis(110))
+        {
+            self.recent.pop_front();
+        }
+        if self.recent.len() == 18 {
+            self.recent.pop_front();
+        }
+        self.recent.push_back(now);
+        let n = self.recent.len() as f32;
+        let burst = if smooth { (n - 1.) / 17. } else { 0. };
+        if up && burst > 0.12 {
+            return None;
+        }
+        let gain = (if up { 0.58 } else { 1.0 }) / (1.0 + 0.22 * n).sqrt();
+        Some((gain, burst))
+    }
+}
+
 pub struct Engine {
     enabled: AtomicBool,
     settings: RwLock<(Playback, Tuning)>,
     cursor: AtomicUsize,
-    pressed: Mutex<HashSet<u32>>,
+    typing: Mutex<Typing>,
     samples: RwLock<SampleSet>,
     audio: AudioHandle,
 }
@@ -131,7 +178,7 @@ impl Engine {
             enabled: AtomicBool::new(true),
             settings: RwLock::default(),
             cursor: AtomicUsize::new(0),
-            pressed: Mutex::new(HashSet::new()),
+            typing: Mutex::default(),
             samples: RwLock::new(SampleSet::default()),
             audio,
         }
@@ -154,6 +201,7 @@ impl Engine {
     pub fn set_pack(&self, pack: Option<&Pack>) {
         let samples = pack.map(SampleSet::from_pack).unwrap_or_default();
         *self.samples.write().unwrap() = samples;
+        *self.typing.lock().unwrap() = Typing::default();
     }
 
     pub fn preview(&self, key: PreviewKey) -> Result<(), String> {
@@ -185,7 +233,9 @@ impl Engine {
         if list.is_empty() {
             None
         } else {
-            let index = cursor.fetch_add(1, Ordering::Relaxed) % list.len();
+            // Mix the counter so adjacent press/release pairs visit every variation.
+            let n = cursor.fetch_add(1, Ordering::Relaxed) as u32;
+            let index = (n.wrapping_mul(0x9e3779b9) >> 8) as usize % list.len();
             Some(list[index].clone())
         }
     }
@@ -198,33 +248,37 @@ impl Engine {
     }
 
     fn on_key(&self, vk: u32, down: bool) {
-        let mut pressed = self.pressed.lock().unwrap();
-        if down {
-            if !pressed.insert(vk) {
-                return;
-            }
-        } else {
-            if !pressed.remove(&vk) {
-                return;
-            }
-        }
-        drop(pressed);
-
-        if !self.is_active() {
-            return;
-        }
-
-        let samples = self.samples.read().unwrap();
         let (playback, tuning) = *self.settings.read().unwrap();
-        if !playback.keyboard || (!down && !playback.releases) {
+        let mut typing = self.typing.lock().unwrap();
+        if !typing.transition(vk, down)
+            || !self.is_active()
+            || !playback.keyboard
+            || (!down && !playback.releases)
+        {
             return;
         }
+        let Some((gain, burst)) = typing.dynamics(vk, !down, Instant::now(), tuning.smoothing)
+        else {
+            return;
+        };
+        drop(typing);
+        let samples = self.samples.read().unwrap();
         let (list, pan) = samples.key_samples(vk, !down);
         if let Some(clip) = Self::pick(&self.cursor, list) {
-            let mut hit = Hit::new(clip, playback.volume * if down { 1.0 } else { 0.58 });
+            let mut hit = Hit::new(clip, playback.volume * gain);
             hit.pan = pan * tuning.width;
             hit.pitch = tuning.pitch;
             hit.tone = tuning.tone;
+            // Only trim exported switch tails. Ordinary WAV packs may contain much longer recordings.
+            if samples.bank.lookup(vk, !down).is_some() && tuning.smoothing {
+                hit.limit_ms = Some(if !down {
+                    13. - 4. * burst
+                } else if vk == 32 {
+                    40. - 12. * burst
+                } else {
+                    30. - 10. * burst
+                });
+            }
             self.audio.play(hit);
         }
     }
@@ -361,4 +415,44 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
     }
 
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_auto_repeat_or_orphan_releases() {
+        let mut state = Typing::default();
+        assert!(state.transition(65, true));
+        assert!(!state.transition(65, true));
+        assert!(state.transition(65, false));
+        assert!(!state.transition(65, false));
+    }
+
+    #[test]
+    fn press_and_release_have_separate_duplicate_windows() {
+        let mut state = Typing::default();
+        let t = Instant::now();
+        let mut hit = |up, ms| state.dynamics(65, up, t + Duration::from_millis(ms), false);
+        assert!(hit(false, 0).is_some());
+        assert!(hit(true, 7).is_some());
+        assert!(hit(false, 12).is_none());
+        assert!(hit(false, 18).is_some());
+    }
+
+    #[test]
+    fn smoothing_suppresses_fourth_release_in_a_burst() {
+        for smoothing in [true, false] {
+            let mut state = Typing::default();
+            let t = Instant::now();
+            for vk in 65..68 {
+                assert!(state.dynamics(vk, false, t, smoothing).is_some());
+            }
+            assert_eq!(state.dynamics(65, true, t, smoothing).is_none(), smoothing);
+            assert!(state
+                .dynamics(66, true, t + Duration::from_millis(111), smoothing)
+                .is_some());
+        }
+    }
 }
