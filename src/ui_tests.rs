@@ -67,13 +67,13 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     for page in [0, 1, 2] {
         window.set_page(page);
         render(750, 600);
-        render(800, 640);
+        render(984, 640);
         render(1140, 790);
     }
     window.set_editing_mouse(true);
     window.set_page(0);
     render(750, 600);
-    render(800, 640);
+    render(984, 640);
     render(1140, 790);
     window.set_editing_mouse(false);
     for page in [1, 2, 0] {
