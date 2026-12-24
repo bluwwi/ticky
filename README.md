@@ -2,7 +2,7 @@
   <img src="assets/logo/logo.png" width="104" alt="Ticky penguin logo">
   <h1>Ticky</h1>
   <p><strong>Give your laptop keys a mechanical thock and your mouse a click of its own.</strong></p>
-  <p>Keyboard and mouse sounds for Windows, built with Rust and Slint.</p>
+  <p>Keyboard, mouse and trackpad sounds for Windows, built with Rust and Slint.</p>
   <p>
     <a href="#run-on-windows">Get started</a> &nbsp;·&nbsp;
     <a href="#try-a-pairing">Try a pairing</a> &nbsp;·&nbsp;
@@ -11,19 +11,19 @@
   </p>
 </div>
 
-<img src="docs/ticky.png" width="100%" alt="Ticky’s black and orange Sounds tab with Orange on keyboard, Pebble on mouse, and the letters T, I, C, K and Y pressed.">
+<img src="docs/ticky.png" width="100%" alt="Ticky’s black and orange Sounds tab with Orange on keyboard, Pebble on mouse and trackpad, and the letters T, I, C, K and Y pressed.">
 
 ## Try a pairing
 
-Pick **Orange** for the keyboard and **Pebble** for the mouse. Tap the spacebar to hear the deeper stroke, then click **Mouse** and try the wheel. Turn the mouse volume down until the scroll ticks sit just behind your typing.
+Pick **Orange** for the keyboard and **Pebble** for **Mouse & trackpad**. Tap the spacebar to hear the deeper stroke, then click the trackpad preview to try a tap or a two-finger tap. Lower **Pointer volume** until the scroll ticks sit just behind your typing.
 
-Both menus offer the same **73 choices**. Switch between devices by clicking their labels. Each keeps its own sound and volume.
+Both menus offer the same **73 choices**. Click a label to switch previews. The mouse and trackpad share a sound, tuning and volume, independent of the keyboard.
 
 | Control | Where to find it | Try this |
 | --- | --- | --- |
 | Keyboard preview | **Sounds** | Type with Ticky in front or click any of the 104 keycaps. Compare the two Enter keys and the numpad. |
 | Sound profile | **Tuning** | Adjust tone, pitch and stereo width. Ticky remembers the settings for each sound on each device. |
-| Input switches | **Settings** | Keep mouse clicks, turn off scroll ticks or disable release sounds. |
+| Input switches | **Settings** | Keep clicks and taps, turn off scroll ticks or disable release sounds. |
 | Playback device | **Settings → Audio output** | Follow the Windows default or select a specific headset or speaker for both devices. |
 
 ## Run on Windows
