@@ -2,7 +2,6 @@ use crate::audio::{AudioHandle, Clip, Hit};
 use crate::bank::Bank;
 use crate::config::{Config, Playback, Tuning};
 use crate::packs::Pack;
-use crate::PreviewKey;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -269,20 +268,19 @@ impl Engine {
         *self.typing.lock().unwrap() = Typing::default();
     }
 
-    pub fn preview(&self, key: PreviewKey) -> Result<(), String> {
-        let samples = self.samples.read().unwrap();
-        let vk = match key {
-            PreviewKey::Space => 32,
-            PreviewKey::Enter => 13,
-            PreviewKey::Backspace => 8,
-            PreviewKey::Tap => 65,
-        };
-        let (list, pan) = samples.key_samples(vk, false);
-        let clip = Self::pick(&self.cursor, list)
-            .or_else(|| Self::pick(&self.cursor, &samples.mouse_left))
-            .ok_or_else(|| "This pack has no playable samples".to_string())?;
+    pub fn preview(&self, vk: u32, up: bool) -> Result<(), String> {
         let (playback, tuning) = *self.settings.read().unwrap();
-        let mut hit = Hit::new(clip, playback.volume);
+        if up && !playback.releases {
+            return Ok(());
+        }
+        let samples = self.samples.read().unwrap();
+        let (list, pan) = samples.key_samples(vk, up);
+        if up && list.is_empty() {
+            return Ok(());
+        }
+        let clip = Self::pick(&self.cursor, list)
+            .ok_or_else(|| "This pack has no playable keyboard samples".to_string())?;
+        let mut hit = Hit::new(clip, playback.volume * if up { 0.58 } else { 1.0 });
         hit.pan = pan * tuning.width;
         hit.pitch = tuning.pitch;
         hit.tone = tuning.tone;

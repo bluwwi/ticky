@@ -60,7 +60,7 @@ fn output_display_tracks_mode_and_actual_device() {
     };
     let previews = Rc::new(RefCell::new(Vec::new()));
     let events = previews.clone();
-    window.on_preview(move |key| events.borrow_mut().push(key));
+    window.on_preview(move |key, up| events.borrow_mut().push((preview_code(&key), up)));
     click(540., 338.);
     click(755., 98.);
     click(720., 270.);
@@ -68,10 +68,13 @@ fn output_display_tracks_mode_and_actual_device() {
     assert_eq!(
         *previews.borrow(),
         [
-            PreviewKey::Space,
-            PreviewKey::Tap,
-            PreviewKey::Enter,
-            PreviewKey::Backspace,
+            (32, false),
+            (32, true),
+            (65, false),
+            (13, false),
+            (13, true),
+            (8, false),
+            (8, true)
         ]
     );
     click(190., 612.);
@@ -103,6 +106,7 @@ fn output_display_tracks_mode_and_actual_device() {
     show_output(&window, state.clone());
     assert_eq!(window.get_output_device_index(), 1);
     assert!(window.get_fallback());
+    window.set_current_pack(2);
     render(756, 625);
     state.active = None;
     show_output(&window, state.clone());

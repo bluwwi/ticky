@@ -92,7 +92,7 @@ component Keycap inherits Rectangle {
     in property <string> legend;
     in property <color> tint;
     in property <bool> interactive: true;
-    callback hit();
+    callback hit(bool);
     property <bool> pressed: touch.pressed && touch.has-hover;
     property <color> face: touch.has-hover && root.interactive ? root.tint.brighter(18%) : root.tint;
 
@@ -120,16 +120,19 @@ component Keycap inherits Rectangle {
     touch := TouchArea {
         enabled: root.interactive;
         mouse-cursor: pointer;
-        clicked => { root.hit(); }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.left {
+                if event.kind == PointerEventKind.down { root.hit(false); }
+                if event.kind == PointerEventKind.up { root.hit(true); }
+            }
+        }
     }
 }
-
-export enum PreviewKey { tap, space, enter, backspace }
 
 component Keyboard inherits Rectangle {
     in property <color> accent;
     in property <bool> enabled;
-    callback preview(PreviewKey);
+    callback preview(string, bool);
     border-radius: 16px;
     background: @linear-gradient(135deg, root.accent.with-alpha(0.13), #ffffff08);
 
@@ -160,11 +163,7 @@ component Keyboard inherits Rectangle {
                     tint: (i == 0 && j == 0) || key == "Enter" || key == "" ? root.accent
                         : i == 3 || j == 0 || key == "Del" ? #a5a6ac : #e8e5e0;
                     interactive: root.enabled;
-                    hit => {
-                        root.preview(key == "" ? PreviewKey.space :
-                            key == "Enter" ? PreviewKey.enter :
-                            key == "Del" ? PreviewKey.backspace : PreviewKey.tap);
-                    }
+                    hit(up) => { root.preview(key, up); }
                 }
             }
         }
@@ -269,7 +268,7 @@ component StylePicker inherits VerticalLayout {
 }
 
 export struct PackInfo {
-    id: string,
+    accent: color,
     name: string,
     initial: string,
     author: string,
@@ -318,7 +317,7 @@ export component AppWindow inherits Window {
     callback select-pack(int);
     callback select-output(int, string);
     callback apply();
-    callback preview(PreviewKey);
+    callback preview(string, bool);
     callback reload-packs();
     callback open-data();
     callback show-about();
@@ -360,7 +359,7 @@ export component AppWindow inherits Window {
             MenuItem {
                 title: "Preview selected pack";
                 shortcut: @keys(Control + P);
-                activated => { root.preview(PreviewKey.tap); }
+                activated => { root.preview("A", false); }
             }
 
             MenuSeparator {}
@@ -390,7 +389,7 @@ export component AppWindow inherits Window {
 
             MenuItem {
                 title: "Preview current pack";
-                activated => { root.preview(PreviewKey.tap); }
+                activated => { root.preview("A", false); }
             }
         }
 
@@ -405,12 +404,9 @@ export component AppWindow inherits Window {
     }
 
 
-    pure function pack-color(id: string) -> color {
-        return id == "orange" ? #ff8451 : #78debc;
-    }
     private property <bool> has-pack: root.packs.length > 0;
     private property <bool> live: root.sound-enabled && !root.muted;
-    private property <color> accent: root.has-pack ? pack-color(root.pack.id) : #ffba69;
+    private property <color> accent: root.has-pack ? root.pack.accent : #ffba69;
 
     HorizontalLayout {
         Rectangle {
@@ -470,7 +466,7 @@ export component AppWindow inherits Window {
                             label: item.name;
                             initial: item.initial;
                             selected: i == root.current-pack;
-                            accent: root.pack-color(item.id);
+                            accent: item.accent;
                             activate => { root.select-pack(i); }
                         }
                     }
@@ -549,7 +545,7 @@ export component AppWindow inherits Window {
                     height: 40px;
                     background: self.down ? root.accent.darker(10%) : self.hovered ? root.accent.brighter(12%) : root.accent;
                     opacity: self.enabled ? 1 : 0.45;
-                    activate => { root.preview(PreviewKey.tap); }
+                    activate => { root.preview("A", false); }
                     HorizontalLayout {
                         padding-left: 18px;
                         spacing: 9px;
@@ -599,7 +595,7 @@ export component AppWindow inherits Window {
                         vertical-stretch: 1;
                         accent: root.accent;
                         enabled: root.connected && root.has-pack;
-                        preview(key) => { root.preview(key); }
+                        preview(key, up) => { root.preview(key, up); }
                     }
                     Text {
                         text: root.has-pack ? root.pack.description : "Open the packs folder, add a pack with a pack.toml file, then reload.";

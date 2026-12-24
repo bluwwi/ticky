@@ -10,7 +10,7 @@ mod packs;
 
 slint::slint! {
     #[edition = "1.19"]
-    export { AppWindow, PackInfo, PreviewKey } from "app.slint";
+    export { AppWindow, PackInfo } from "app.slint";
 }
 
 use slint::{ModelRc, SharedString, VecModel};
@@ -156,7 +156,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = weak.clone();
         let packs = packs.clone();
         let engine = engine.clone();
-        move |key| {
+        move |key: SharedString, up| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
@@ -171,7 +171,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 .map(|pack| pack.manifest.name.clone())
                 .unwrap_or_else(|| "selected pack".to_string());
 
-            match engine.preview(key) {
+            match engine.preview(preview_code(&key), up) {
                 Ok(()) => window.set_status(format!("Previewed {name}").into()),
                 Err(err) => window.set_status(err.into()),
             }
@@ -302,13 +302,48 @@ fn show_output(window: &AppWindow, state: audio::OutputState) {
     );
 }
 
+fn preview_code(legend: &str) -> u32 {
+    match legend {
+        "" => 32,
+        "Enter" => 13,
+        "Del" => 8,
+        "Tab" => 9,
+        "Esc" => 27,
+        "Shift" => 160,
+        "Ctrl" => 162,
+        "Win" => 91,
+        "Alt" => 164,
+        "," => 188,
+        "." => 190,
+        "/" => 191,
+        "<" => 37,
+        ">" => 39,
+        letter if letter.len() == 1 && letter.as_bytes()[0].is_ascii_uppercase() => {
+            letter.as_bytes()[0] as u32
+        }
+        _ => 9, // Fn has no standard VK. Use the punctuation fallback.
+    }
+}
+
 fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
     let items: Vec<PackInfo> = packs
         .iter()
         .map(|pack| {
             let manifest = &pack.manifest;
             PackInfo {
-                id: manifest.id.as_str().into(),
+                accent: {
+                    let fallback = if manifest.id == "orange" {
+                        0xff8451
+                    } else {
+                        0x78debc
+                    };
+                    let rgb = manifest
+                        .color
+                        .as_deref()
+                        .and_then(|s| u32::from_str_radix(s, 16).ok())
+                        .unwrap_or(fallback);
+                    slint::Color::from_argb_encoded(0xff000000 | rgb)
+                },
                 name: manifest.name.as_str().into(),
                 initial: manifest.name.chars().take(1).collect::<String>().into(),
                 author: manifest.author.as_str().into(),
