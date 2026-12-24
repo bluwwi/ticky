@@ -10,11 +10,12 @@ use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
-    UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED,
-    LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP,
-    WM_LBUTTONDOWN, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
-    WM_SYSKEYUP, WM_XBUTTONDOWN, XBUTTON1,
+    CallNextHookEx, DispatchMessageW, GetMessageW, GetSystemMetrics, SetWindowsHookExW,
+    TranslateMessage, UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED,
+    LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT, SM_CXVIRTUALSCREEN, SM_XVIRTUALSCREEN,
+    WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP,
+    WM_SYSKEYDOWN, WM_SYSKEYUP, WM_XBUTTONDOWN, WM_XBUTTONUP, XBUTTON1,
 };
 
 static ENGINE: OnceLock<Arc<Engine>> = OnceLock::new();
@@ -69,6 +70,13 @@ impl SampleSet {
         let clicks = |list: &[String]| -> Vec<Clip> {
             list.iter()
                 .filter_map(|path| load_sample(&pointer.dir, path))
+                .map(|mut clip| {
+                    // A short tick must start at the transient, not in a WAV's silent lead-in.
+                    if let Some(onset) = clip.samples.iter().position(|s| s.abs() > 0.05) {
+                        clip.samples = Arc::from(&clip.samples[onset.saturating_sub(22)..]);
+                    }
+                    clip
+                })
                 .collect()
         };
 
@@ -163,11 +171,64 @@ impl Typing {
     }
 }
 
+#[derive(Default)]
+struct ScrollGate {
+    last_input: Option<Instant>,
+    last_tick: Option<Instant>,
+    accumulated: u32,
+}
+
+impl ScrollGate {
+    fn tick(&mut self, delta: i16, now: Instant) -> Option<f32> {
+        let amount = u32::from(delta.unsigned_abs());
+        if amount == 0 {
+            return None;
+        }
+        let (threshold, speed_min, interval) = if amount % 120 != 0 {
+            (16, 0.22, 18)
+        } else {
+            (36, 0.70, 10)
+        };
+        let elapsed = self
+            .last_input
+            .replace(now)
+            .map_or(16, |t| now.duration_since(t).as_millis().max(1));
+        let speed = (amount as u128 / elapsed) as f32;
+        if speed < speed_min && (amount as f32) < threshold as f32 * 0.3 {
+            return None;
+        }
+        self.accumulated = self.accumulated.saturating_add(amount);
+        let since = self
+            .last_tick
+            .map_or(interval, |t| now.duration_since(t).as_millis());
+        if self.accumulated < threshold || since < interval {
+            return None;
+        }
+        self.accumulated -= threshold;
+        self.last_tick = Some(now);
+        let magnitude = (threshold as f32 / 22.).min(1.);
+        let velocity = ((threshold as u128 / elapsed.min(since)) as f32 / 2.4).min(1.);
+        let base = 0.14 + 0.86 * magnitude.max(velocity * 0.9).powf(1.35);
+        Some((base * (speed / (speed_min * 2.2)).clamp(0.5, 1.)).clamp(0.12, 1.))
+    }
+}
+
+// Playback treatments for the existing mouse samples, independent for buttons and wheels.
+const STYLES: [(f32, f32, f32); 6] = [
+    (0., 0., 1.),
+    (2., 40., 1.),
+    (-3., -15., 1.1),
+    (-5., -50., 0.95),
+    (4., 65., 0.9),
+    (-1., -25., 0.55),
+];
+
 pub struct Engine {
     enabled: AtomicBool,
     settings: RwLock<(Playback, Tuning)>,
     cursor: AtomicUsize,
     typing: Mutex<Typing>,
+    axes: Mutex<[ScrollGate; 2]>,
     samples: RwLock<SampleSet>,
     audio: AudioHandle,
 }
@@ -179,6 +240,7 @@ impl Engine {
             settings: RwLock::default(),
             cursor: AtomicUsize::new(0),
             typing: Mutex::default(),
+            axes: Mutex::default(),
             samples: RwLock::new(SampleSet::default()),
             audio,
         }
@@ -194,6 +256,9 @@ impl Engine {
 
     pub fn configure(&self, config: &Config) {
         *self.settings.write().unwrap() = (config.playback, config.tuning());
+        if !config.playback.scroll || !config.sound_enabled || config.muted {
+            *self.axes.lock().unwrap() = Default::default();
+        }
         self.enabled
             .store(config.sound_enabled && !config.muted, Ordering::Relaxed);
     }
@@ -240,13 +305,6 @@ impl Engine {
         }
     }
 
-    fn emit(&self, list: &[Clip]) {
-        if let Some(bytes) = Self::pick(&self.cursor, list) {
-            self.audio
-                .play(Hit::new(bytes, self.settings.read().unwrap().0.volume));
-        }
-    }
-
     fn on_key(&self, vk: u32, down: bool) {
         let (playback, tuning) = *self.settings.read().unwrap();
         let mut typing = self.typing.lock().unwrap();
@@ -283,49 +341,77 @@ impl Engine {
         }
     }
 
-    fn on_mouse(&self, message: u32, mouse_data: u32) {
+    fn on_mouse(&self, message: u32, mouse_data: u32, x: i32) {
         if !self.is_active() {
             return;
         }
-
+        let (playback, tuning) = *self.settings.read().unwrap();
         let samples = self.samples.read().unwrap();
-        let playback = self.settings.read().unwrap().0;
-        if !(if matches!(message, WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
-            playback.scroll
+        let up = matches!(
+            message,
+            WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP | WM_XBUTTONUP
+        );
+        let (list, style, gain, limit) = if matches!(message, WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
+            if !playback.scroll {
+                return;
+            }
+            let delta = (mouse_data >> 16) as i16;
+            let horizontal = message == WM_MOUSEHWHEEL;
+            let Some(intensity) =
+                self.axes.lock().unwrap()[horizontal as usize].tick(delta, Instant::now())
+            else {
+                return;
+            };
+            let list = match (horizontal, delta > 0) {
+                (false, true) => &samples.wheel_up,
+                (false, false) => &samples.wheel_down,
+                (true, true) => &samples.wheel_right,
+                (true, false) => &samples.wheel_left,
+            };
+            (
+                list,
+                playback.scroll_style,
+                0.62 * (0.35 + 0.65 * intensity),
+                Some(6. + 4. * intensity),
+            )
         } else {
-            playback.mouse
-        }) {
-            return;
-        }
-        let list = match message {
-            WM_LBUTTONDOWN => &samples.mouse_left,
-            WM_RBUTTONDOWN => &samples.mouse_right,
-            WM_MBUTTONDOWN => &samples.mouse_middle,
-            WM_XBUTTONDOWN => {
-                if (mouse_data >> 16) as u16 == XBUTTON1 {
+            if !playback.mouse || (up && !playback.releases) {
+                return;
+            }
+            let list = match message {
+                WM_LBUTTONDOWN | WM_LBUTTONUP => &samples.mouse_left,
+                WM_RBUTTONDOWN | WM_RBUTTONUP => &samples.mouse_right,
+                WM_MBUTTONDOWN | WM_MBUTTONUP => &samples.mouse_middle,
+                WM_XBUTTONDOWN | WM_XBUTTONUP if (mouse_data >> 16) as u16 == XBUTTON1 => {
                     &samples.mouse_back
-                } else {
-                    &samples.mouse_forward
                 }
-            }
-            WM_MOUSEWHEEL => {
-                if (mouse_data >> 16) as u16 as i16 > 0 {
-                    &samples.wheel_up
-                } else {
-                    &samples.wheel_down
-                }
-            }
-            WM_MOUSEHWHEEL => {
-                if (mouse_data >> 16) as u16 as i16 > 0 {
-                    &samples.wheel_right
-                } else {
-                    &samples.wheel_left
-                }
-            }
-            _ => return,
+                WM_XBUTTONDOWN | WM_XBUTTONUP => &samples.mouse_forward,
+                _ => return,
+            };
+            (
+                list,
+                playback.click_style,
+                if up { 0.48 } else { 0.78 },
+                up.then_some(12.),
+            )
         };
-
-        self.emit(list);
+        let Some(clip) = Self::pick(&self.cursor, list) else {
+            return;
+        };
+        let (pitch, tone, level) = STYLES[style];
+        let mut hit = Hit::new(clip, playback.volume * gain * level);
+        hit.pitch = pitch + if up { 2.85 } else { 0. };
+        hit.tone = tone;
+        hit.limit_ms = limit;
+        let (left, width) = unsafe {
+            (
+                GetSystemMetrics(SM_XVIRTUALSCREEN),
+                GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            )
+        };
+        hit.pan = (2. * (x as f32 - left as f32) / width.max(1) as f32 - 1.).clamp(-1., 1.)
+            * tuning.width;
+        self.audio.play(hit);
     }
 }
 
@@ -407,9 +493,11 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
 unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
         let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
-        if info.flags & LLMHF_INJECTED == 0 {
+        if info.flags & LLMHF_INJECTED == 0
+            && wparam.0 as u32 != windows::Win32::UI::WindowsAndMessaging::WM_MOUSEMOVE
+        {
             if let Some(engine) = ENGINE.get() {
-                engine.on_mouse(wparam.0 as u32, info.mouseData);
+                engine.on_mouse(wparam.0 as u32, info.mouseData, info.pt.x);
             }
         }
     }
@@ -454,5 +542,19 @@ mod tests {
                 .dynamics(66, true, t + Duration::from_millis(111), smoothing)
                 .is_some());
         }
+    }
+
+    #[test]
+    fn scroll_axes_accumulate_and_rate_limit_independently() {
+        let mut vertical = ScrollGate::default();
+        let mut horizontal = ScrollGate::default();
+        let t = Instant::now();
+        assert!(vertical.tick(120, t).is_some());
+        assert_eq!(vertical.accumulated, 84);
+        assert!(vertical.tick(-120, t + Duration::from_millis(9)).is_none());
+        assert!(horizontal.tick(8, t).is_none());
+        assert!(horizontal.tick(-8, t + Duration::from_millis(20)).is_some());
+        assert_eq!(horizontal.accumulated, 0);
+        assert!(vertical.tick(0, t + Duration::from_millis(25)).is_none());
     }
 }
