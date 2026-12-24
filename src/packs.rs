@@ -41,8 +41,6 @@ pub struct PackManifest {
     pub name: String,
     pub bank: Option<String>,
     #[serde(default)]
-    pub description: String,
-    #[serde(default)]
     pub sounds: Sounds,
 }
 
@@ -98,15 +96,11 @@ fn load_effects(dir: PathBuf) -> Vec<Pack> {
             if !dir.join(&file).is_file() {
                 return None;
             }
-            let family = clip.id.split('_').next().unwrap_or("effect");
             Some(Pack {
                 dir: dir.clone(),
                 manifest: PackManifest {
                     id: format!("fx-{}", clip.id),
                     name: clip.name,
-                    description: format!(
-                        "A short {family} sound from Kenney’s Interface Sounds collection."
-                    ),
                     sounds: Sounds {
                         key_down: vec![file.clone()],
                         key_up: vec![file],

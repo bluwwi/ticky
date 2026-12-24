@@ -346,8 +346,8 @@ component Adjustment inherits HorizontalLayout {
             background: track.level >= 0.5 ? #0006 : #fff5;
         }
         if slider.has-focus: Rectangle {
-            width: parent.width + 6px;
-            height: parent.height + 6px;
+            width: parent.width;
+            height: parent.height;
             border-radius: self.height / 2;
             border-width: 1px;
             border-color: #ffffff99;
@@ -603,12 +603,6 @@ component MousePad inherits Rectangle {
     }
 }
 
-export struct PackInfo {
-    orange-pack: bool,
-    name: string,
-    description: string,
-}
-
 export component AppWindow inherits Window {
     title: "Ticky";
     icon: Theme.logo;
@@ -636,7 +630,6 @@ export component AppWindow inherits Window {
     in-out property <bool> start-minimized;
     callback adjust();
 
-    in property <[PackInfo]> packs;
     in property <string> output-override;
     in property <string> output-name: "Connecting...";
     in property <bool> connected;
@@ -647,7 +640,7 @@ export component AppWindow inherits Window {
     in property <[string]> sound-names;
     in property <[KeyInfo]> keys;
     private property <int> selected-index: root.editing-mouse ? root.current-mouse : root.current-pack;
-    private property <PackInfo> pack: root.packs[root.selected-index];
+    private property <string> pack-name: root.has-pack ? root.sound-names[root.selected-index] : "";
     callback choose-device(bool);
     callback preview-mouse(int, bool);
     function play-selected() {
@@ -688,7 +681,7 @@ export component AppWindow inherits Window {
         Palette.color-scheme = ColorScheme.dark;
     }
 
-    private property <bool> has-pack: root.packs.length > 0;
+    private property <bool> has-pack: root.sound-names.length > 0;
     private property <bool> live: root.sound-enabled && !root.muted;
     forward-focus: shortcuts;
     shortcuts := FocusScope {
@@ -850,10 +843,8 @@ export component AppWindow inherits Window {
                             preview(key, up) => { root.preview(key, up); }
                         }
                     }
-                    Text {
-                        text: !root.has-pack ? "Open the packs folder, add a pack with a pack.toml file, then reload."
-                            : root.pack.orange-pack ? (root.editing-mouse ? "A crisp mechanical click with a short, clean release." : "A soft, rounded thock with a deeper spacebar sound.")
-                            : root.pack.description;
+                    if !root.has-pack: Text {
+                        text: "Open the packs folder, add a pack with a pack.toml file, then reload.";
                         wrap: word-wrap;
                         height: root.compact ? 26px : 34px;
                         font-size: 13px;
@@ -862,40 +853,6 @@ export component AppWindow inherits Window {
                         color: #bdbab9;
                         overflow: elide;
                     }
-                    HorizontalLayout {
-                        height: root.compact ? 46px : 58px;
-                        spacing: 14px;
-                        Path {
-                            width: 24px; height: 24px;
-                            cross-axis-self-alignment: center;
-                            viewbox-width: 24; viewbox-height: 24;
-                            stroke: Theme.secondary;
-                            stroke-width: 1.7px;
-                            stroke-line-cap: round;
-                            commands: "M3 16 V12 A9 9 0 0 1 21 12 V16 M3 14 H6 Q8 14 8 16 V19 Q8 21 6 21 H5 Q3 21 3 19 Z M21 14 H18 Q16 14 16 16 V19 Q16 21 18 21 H19 Q21 21 21 19 Z";
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 5px;
-                            horizontal-stretch: 1;
-                            Text { text: "Audio output"; font-size: 14px; font-weight: 650; color: Theme.text; }
-                            Text {
-                                text: (root.fallback && root.connected ? "Fallback · " : "") + root.output-name;
-                                wrap: word-wrap;
-                                color: root.connected && !root.fallback ? Theme.secondary : Theme.orange;
-                                font-size: 12px;
-                                overflow: elide;
-                            }
-                        }
-                        device := SelectField {
-                            width: 340px;
-                            cross-axis-self-alignment: center;
-                            label: "Audio output";
-                            model: root.output-devices;
-                            current-index <=> root.output-device-index;
-                            selected(name) => { root.select-output(device.current-index, name); }
-                        }
-                    }
                 }
                 if root.page == 1: VerticalLayout {
                     spacing: root.compact ? 12px : 16px;
@@ -903,7 +860,7 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         height: 38px;
                         Text {
-                            text: root.pack.name + (root.editing-mouse ? "  ·  Mouse" : "  ·  Keyboard");
+                            text: root.pack-name + (root.editing-mouse ? "  ·  Mouse" : "  ·  Keyboard");
                             color: Theme.text;
                             font-size: 18px;
                             font-weight: 700;
@@ -966,8 +923,43 @@ export component AppWindow inherits Window {
                     }
                 }
                 if root.page == 2: VerticalLayout {
-                    spacing: 16px;
+                    spacing: root.compact ? 10px : 14px;
                     alignment: center;
+                    HorizontalLayout {
+                        height: root.compact ? 46px : 58px;
+                        spacing: 14px;
+                        Path {
+                            width: 24px; height: 24px;
+                            cross-axis-self-alignment: center;
+                            viewbox-width: 24; viewbox-height: 24;
+                            stroke: Theme.secondary;
+                            stroke-width: 1.7px;
+                            stroke-line-cap: round;
+                            commands: "M3 16 V12 A9 9 0 0 1 21 12 V16 M3 14 H6 Q8 14 8 16 V19 Q8 21 6 21 H5 Q3 21 3 19 Z M21 14 H18 Q16 14 16 16 V19 Q16 21 18 21 H19 Q21 21 21 19 Z";
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 5px;
+                            horizontal-stretch: 1;
+                            Text { text: "Audio output"; font-size: 14px; font-weight: 650; color: Theme.text; }
+                            Text {
+                                text: (root.fallback && root.connected ? "Fallback · " : "") + root.output-name;
+                                wrap: word-wrap;
+                                color: root.connected && !root.fallback ? Theme.secondary : Theme.orange;
+                                font-size: 12px;
+                                overflow: elide;
+                            }
+                        }
+                        device := SelectField {
+                            width: 340px;
+                            cross-axis-self-alignment: center;
+                            label: "Audio output";
+                            model: root.output-devices;
+                            current-index <=> root.output-device-index;
+                            selected(name) => { root.select-output(device.current-index, name); }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.edge; }
                     HorizontalLayout {
                         spacing: 28px;
                         SwitchRow {
@@ -1023,7 +1015,6 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            Rectangle { height: 1px; background: Theme.edge; }
             Adjustment {
                 label: root.editing-mouse ? "Mouse volume" : "Keyboard volume";
                 volume: true;

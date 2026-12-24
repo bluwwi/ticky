@@ -13,7 +13,7 @@ mod tray;
 
 slint::slint! {
     #[edition = "1.19"]
-    export { AppWindow, PackInfo, KeyInfo, PreviewArea } from "app.slint";
+    export { AppWindow, KeyInfo, PreviewArea } from "app.slint";
 }
 
 use slint::{Model, ModelRc, SharedString, VecModel};
@@ -385,18 +385,6 @@ fn select_sound<'a>(
 }
 
 fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
-    let items: Vec<PackInfo> = packs
-        .iter()
-        .map(|pack| {
-            let manifest = &pack.manifest;
-            PackInfo {
-                orange_pack: manifest.id == packs::DEFAULT_PACK,
-                name: manifest.name.as_str().into(),
-                description: manifest.description.as_str().into(),
-            }
-        })
-        .collect();
-    window.set_packs(ModelRc::new(VecModel::from(items)));
     let names = packs
         .iter()
         .map(|pack| SharedString::from(pack.manifest.name.as_str()))

@@ -94,7 +94,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     let key_red = |ms| {
         advance(ms);
         let frame = window.window().take_snapshot().unwrap();
-        frame.as_slice()[328 * frame.width() as usize + 100].r
+        frame.as_slice()[376 * frame.width() as usize + 100].r
     };
     // About and errors are temporary. They must leave the header unchanged.
     let header = || {
@@ -111,13 +111,13 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
 
     let rest = key_red(220);
     screen.dispatch_event(slint::platform::WindowEvent::PointerMoved {
-        position: slint::LogicalPosition::new(100., 328.),
+        position: slint::LogicalPosition::new(100., 376.),
     });
     assert_eq!(key_red(0), rest);
     let entering = key_red(85);
     let hovered = key_red(150);
     assert!(rest < entering && entering < hovered);
-    click(100., 328.);
+    click(100., 376.);
     assert_eq!(key_red(0), hovered);
     let pressing = key_red(30);
     let pressed = key_red(55);
@@ -135,10 +135,10 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         .global::<PreviewArea>()
         .on_hover(move |_, inside| observed.set(inside));
     for (x, y, inside) in [
-        (290., 477., true),
-        (110., 554., false),
+        (290., 554., true),
+        (110., 625., false),
         (820., 141., false),
-        (110., 554., false),
+        (110., 625., false),
     ] {
         screen.dispatch_event(WindowEvent::PointerMoved {
             position: slint::LogicalPosition::new(x, y),
@@ -171,17 +171,17 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     window.on_preview(move |key, up| events.borrow_mut().push((key, up)));
     let mut expected = Vec::new();
     for (x, y, code) in [
-        (290., 477., 32),
-        (539., 375., 13),
-        (546., 275., 8),
-        (653., 275., 36),
-        (690., 275., 33),
-        (690., 316., 34),
-        (744., 316., 103),
-        (850., 455., 269),
-        (310., 275., 55),
-        (617., 316., 46),
-        (58., 217., 27),
+        (290., 554., 32),
+        (539., 451., 13),
+        (546., 346., 8),
+        (653., 346., 36),
+        (690., 346., 33),
+        (690., 398., 34),
+        (744., 398., 103),
+        (850., 525., 269),
+        (310., 346., 55),
+        (617., 398., 46),
+        (58., 275., 27),
     ] {
         click(x, y);
         expected.extend([(code, false), (code, true)]);
@@ -246,8 +246,8 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     read_settings(&window, &mut config);
     render(910, 758);
     shortcut("p");
-    click(280., 309.);
-    click(545., 400.);
+    click(280., 385.);
+    click(545., 468.);
     assert_eq!(
         *pointer.borrow(),
         [(0, false), (0, false), (0, true), (5, false)]
@@ -289,7 +289,16 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     assert!(!window.get_muted());
     click(566., 45.);
     assert_eq!(window.get_page(), 2);
-    click(110., 361.);
+    render(910, 758);
+    let output = Rc::new(std::cell::Cell::new(None));
+    let result = output.clone();
+    window.on_select_output(move |index, _| result.set(Some(index)));
+    click(750., 280.);
+    render(910, 758);
+    key(Key::DownArrow.into());
+    key(Key::Return.into());
+    assert_eq!(output.take(), Some(1));
+    click(110., 416.);
     assert!(!window.get_mouse_on());
     assert!(window.get_scroll_on());
     click(455., 45.);

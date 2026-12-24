@@ -24,7 +24,7 @@ Both menus offer the same **73 choices**. Switch between devices by clicking the
 | Keyboard preview | **Sounds** | Type with Ticky in front or click any of the 104 keycaps. Compare the two Enter keys and the numpad. |
 | Sound profile | **Tuning** | Adjust tone, pitch and stereo width. Ticky remembers the settings for each sound on each device. |
 | Input switches | **Settings** | Keep mouse clicks, turn off scroll ticks or disable release sounds. |
-| Playback device | **Audio output** | Follow the Windows default or select a specific headset or speaker for both devices. |
+| Playback device | **Settings → Audio output** | Follow the Windows default or select a specific headset or speaker for both devices. |
 
 ## Run on Windows
 
@@ -51,7 +51,7 @@ The sound packs come with the repository. For an optimized build, run `cargo bui
 <details>
 <summary><strong>Settings and troubleshooting</strong></summary>
 
-- **No sound?** Check **Sounds on**, the device switch in **Settings**, and **Audio output**. Click an on-screen key to test the output independently of live typing.
+- **No sound?** Check **Sounds on**, the device switch, and **Settings → Audio output**. Click an on-screen key to test the output independently of live typing.
 - **Keys overlap when typing fast?** Turn on **Fast typing smoothing** in **Tuning**.
 - **Hearing distortion?** Each volume slider goes up to 200%. Bring it back to the center mark for 100%.
 - **Looking for your settings?** Open `%APPDATA%\Ticky\config.toml`.
