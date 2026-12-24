@@ -263,6 +263,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
+    window.on_open_github({
+        let weak = weak.clone();
+        move || {
+            use std::ptr::null_mut;
+            use windows_sys::{
+                core::w,
+                Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL},
+            };
+            let result = unsafe {
+                ShellExecuteW(
+                    null_mut(),
+                    w!("open"),
+                    w!("https://github.com/bluwwi/ticky"),
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    SW_SHOWNORMAL,
+                )
+            };
+            if result as isize <= 32 {
+                if let Some(window) = weak.upgrade() {
+                    window.set_status("Could not open github.com/bluwwi/ticky".into());
+                }
+            }
+        }
+    });
+
     window.on_show_about({
         let weak = weak.clone();
         move || {

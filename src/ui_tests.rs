@@ -158,7 +158,13 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     shortcut("p");
     expected.push((65, false));
     assert_eq!(*previews.borrow(), expected);
+    let github = Rc::new(std::cell::Cell::new(0));
+    let observed = github.clone();
+    window.on_open_github(move || observed.set(observed.get() + 1));
+    click(820., 45.);
+    assert_eq!(github.get(), 1);
     click(862., 45.);
+    assert_eq!(github.get(), 1);
     render(910, 758);
     key(Key::DownArrow.into());
     key(Key::Return.into());
@@ -219,9 +225,9 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         (window.get_current_pack(), window.get_current_mouse()),
         (0, 1)
     );
-    click(815., 45.);
+    click(775., 45.);
     assert!(window.get_muted());
-    click(815., 45.);
+    click(775., 45.);
     assert!(!window.get_muted());
     click(566., 45.);
     assert_eq!(window.get_page(), 2);

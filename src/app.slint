@@ -602,6 +602,7 @@ export component AppWindow inherits Window {
     callback preview(int, bool);
     callback reload-packs();
     callback open-data();
+    callback open-github();
     callback show-about();
     callback hide-app();
 
@@ -656,6 +657,19 @@ export component AppWindow inherits Window {
                         width: 32px;
                         height: 36px;
                         cross-axis-self-alignment: center;
+                        label: "Open Ticky on GitHub";
+                        activate => { root.open-github(); }
+                        Image {
+                            width: 22px;
+                            height: 22px;
+                            source: @image-url("../assets/logo/mark-github-24.svg");
+                            colorize: parent.hovered ? Theme.orange : Theme.text;
+                        }
+                    }
+                    Control {
+                        width: 32px;
+                        height: 36px;
+                        cross-axis-self-alignment: center;
                         label: "More options";
                         activate => { more.show({x: 0px, y: self.height}); }
                         for n in 3: Rectangle {
@@ -679,7 +693,7 @@ export component AppWindow inherits Window {
                     }
                 }
                 HorizontalLayout {
-                    width: 330px;
+                    width: 312px;
                     height: 44px;
                     spacing: 4px;
                     for title[i] in ["Sounds", "Tuning", "Settings"]: Control {
