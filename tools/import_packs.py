@@ -50,7 +50,10 @@ def convert(source, output):
     if {row["profile_id"] for row in rows} != PROFILES.keys():
         raise ValueError("The index does not match the profile list")
 
-    with zipfile.ZipFile(source / "Thockly - All Variations.zip") as archive:
+    archives = list(source.glob("*All Variations.zip"))
+    if len(archives) != 1:
+        raise ValueError("Expected exactly one full export ending in 'All Variations.zip'")
+    with zipfile.ZipFile(archives[0]) as archive:
         for profile, (name, description, color) in PROFILES.items():
             events = {(r["key"], r["event"]): r for r in rows if r["profile_id"] == profile}
             if len(events) != 208 or len(positions) != 104:
@@ -76,7 +79,7 @@ def convert(source, output):
             folder = output / name.lower()
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "keys.tkb").write_bytes(bank)
-            fields = dict(id=name.lower(), name=name, author="Thockly", color=color,
+            fields = dict(id=name.lower(), name=name, color=color,
                           description=description, bank="keys.tkb")
             (folder / "pack.toml").write_text(
                 "".join(f"{k} = {json.dumps(v)}\n" for k, v in fields.items()), encoding="utf-8")

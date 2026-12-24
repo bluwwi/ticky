@@ -1,6 +1,5 @@
 id = "lagoon"
 name = "Lagoon"
-author = "Thockly"
 color = "72e1db"
 description = "A clean, light tap with a bright edge."
 bank = "keys.tkb"

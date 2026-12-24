@@ -1,6 +1,5 @@
 id = "rivet"
 name = "Rivet"
-author = "Thockly"
 color = "ffad82"
 description = "A ringing, typewriter-like strike and a strong release."
 bank = "keys.tkb"

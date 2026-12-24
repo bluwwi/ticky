@@ -1,6 +1,5 @@
 id = "sonata"
 name = "Sonata"
-author = "Thockly"
 color = "dfa8ff"
 description = "A clear, higher tap with a quick decay."
 bank = "keys.tkb"

@@ -39,6 +39,6 @@ Each board contains 104 keys with 12 press and 12 release variations per key. Th
 
 ## Rebuilding the banks
 
-The checked-in banks are ready to use. To rebuild them from the local export, run `python tools/import_packs.py "path/to/export"` from the repository root. The importer reads `Index.csv`, `working.md` and `Thockly - All Variations.zip`. Use `--output` to write to a different folder. Each `keys.tkb` stores the unmodified 44.1 kHz mono float sample data alongside key IDs, horizontal positions and frame counts. Ticky retains the selected keyboard bank and the samples needed for the selected mouse sound.
+The checked-in banks are ready to use. To rebuild them from the local export, run `python tools/import_packs.py "path/to/export"` from the repository root. The importer reads `Index.csv`, `working.md` and one ZIP file whose name ends in `All Variations.zip`. Use `--output` to write to a different folder. Each `keys.tkb` stores the unmodified 44.1 kHz mono float sample data alongside key IDs, horizontal positions and frame counts. Ticky retains the selected keyboard bank and the samples needed for the selected mouse sound.
 
-The source export identifies Thockly 1.0.12 and contains no mouse or scroll recordings. Orange's manifest says personal use only. The supplied export does not include redistribution permission. Check rights before publishing the audio or an installer containing it.
+The source export contains no mouse or scroll recordings. Orange's manifest says personal use only. The supplied export does not include redistribution permission. Check rights before publishing the audio or an installer containing it.

@@ -1,6 +1,5 @@
 id = "glacier"
 name = "Glacier"
-author = "Thockly"
 color = "89d7ff"
 description = "Bright, short clicks with a crisp return."
 bank = "keys.tkb"

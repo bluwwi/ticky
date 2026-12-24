@@ -1,6 +1,5 @@
 id = "ember"
 name = "Ember"
-author = "Thockly"
 color = "ff907c"
 description = "A low, smooth tap with a light return."
 bank = "keys.tkb"
