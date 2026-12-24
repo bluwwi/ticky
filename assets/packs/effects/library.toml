@@ -1,0 +1,301 @@
+# Short excerpts from Kenney Interface Sounds 1.0 (CC0). See CREDITS.md.
+
+[[clips]]
+id = "click_001"
+name = "Clack"
+color = "ffb676"
+
+[[clips]]
+id = "click_002"
+name = "Button"
+color = "ffb676"
+
+[[clips]]
+id = "click_003"
+name = "Pinpoint"
+color = "ffb676"
+
+[[clips]]
+id = "click_004"
+name = "Marble"
+color = "ffb676"
+
+[[clips]]
+id = "click_005"
+name = "Pebble"
+color = "ffb676"
+
+[[clips]]
+id = "tick_001"
+name = "Quartz"
+color = "94ccfd"
+
+[[clips]]
+id = "tick_002"
+name = "Top Hat"
+color = "94ccfd"
+
+[[clips]]
+id = "tick_004"
+name = "Stopwatch"
+color = "94ccfd"
+
+[[clips]]
+id = "switch_001"
+name = "Relay"
+color = "78dec6"
+
+[[clips]]
+id = "switch_002"
+name = "Toggle"
+color = "78dec6"
+
+[[clips]]
+id = "switch_003"
+name = "Fader"
+color = "78dec6"
+
+[[clips]]
+id = "switch_004"
+name = "Lever"
+color = "78dec6"
+
+[[clips]]
+id = "switch_005"
+name = "Detent"
+color = "78dec6"
+
+[[clips]]
+id = "switch_006"
+name = "Latch"
+color = "78dec6"
+
+[[clips]]
+id = "switch_007"
+name = "Counter"
+color = "78dec6"
+
+[[clips]]
+id = "toggle_001"
+name = "Dash"
+color = "f995ac"
+
+[[clips]]
+id = "toggle_002"
+name = "Punch"
+color = "f995ac"
+
+[[clips]]
+id = "toggle_003"
+name = "Flip"
+color = "f995ac"
+
+[[clips]]
+id = "toggle_004"
+name = "Lock"
+color = "f995ac"
+
+[[clips]]
+id = "glitch_001"
+name = "Static"
+color = "bda1ff"
+
+[[clips]]
+id = "glitch_002"
+name = "Pixel"
+color = "bda1ff"
+
+[[clips]]
+id = "glitch_003"
+name = "Bitcrush"
+color = "bda1ff"
+
+[[clips]]
+id = "glitch_004"
+name = "Modem"
+color = "bda1ff"
+
+[[clips]]
+id = "glass_001"
+name = "Crystal"
+color = "80d9ed"
+
+[[clips]]
+id = "glass_002"
+name = "Frost"
+color = "80d9ed"
+
+[[clips]]
+id = "glass_003"
+name = "Prism"
+color = "80d9ed"
+
+[[clips]]
+id = "glass_004"
+name = "Chalice"
+color = "80d9ed"
+
+[[clips]]
+id = "glass_005"
+name = "Dewdrop"
+color = "80d9ed"
+
+[[clips]]
+id = "glass_006"
+name = "Shard"
+color = "80d9ed"
+
+[[clips]]
+id = "back_001"
+name = "Step"
+color = "dfb8ff"
+
+[[clips]]
+id = "back_002"
+name = "Return"
+color = "dfb8ff"
+
+[[clips]]
+id = "back_003"
+name = "Skip"
+color = "dfb8ff"
+
+[[clips]]
+id = "back_004"
+name = "Hop"
+color = "dfb8ff"
+
+[[clips]]
+id = "drop_001"
+name = "Raindrop"
+color = "a2d887"
+
+[[clips]]
+id = "drop_002"
+name = "Bubble"
+color = "a2d887"
+
+[[clips]]
+id = "drop_003"
+name = "Plop"
+color = "a2d887"
+
+[[clips]]
+id = "drop_004"
+name = "Ripple"
+color = "a2d887"
+
+[[clips]]
+id = "select_001"
+name = "Beacon"
+color = "feb686"
+
+[[clips]]
+id = "select_002"
+name = "Cursor"
+color = "feb686"
+
+[[clips]]
+id = "select_003"
+name = "Marker"
+color = "feb686"
+
+[[clips]]
+id = "select_004"
+name = "Orbit"
+color = "feb686"
+
+[[clips]]
+id = "select_005"
+name = "Tap"
+color = "feb686"
+
+[[clips]]
+id = "select_007"
+name = "Pulse"
+color = "feb686"
+
+[[clips]]
+id = "select_008"
+name = "Dashpad"
+color = "feb686"
+
+[[clips]]
+id = "scratch_001"
+name = "Slate"
+color = "f99382"
+
+[[clips]]
+id = "scratch_002"
+name = "Chalk"
+color = "f99382"
+
+[[clips]]
+id = "scratch_003"
+name = "Canvas"
+color = "f99382"
+
+[[clips]]
+id = "pluck_001"
+name = "String"
+color = "c6adff"
+
+[[clips]]
+id = "pluck_002"
+name = "Pizzicato"
+color = "c6adff"
+
+[[clips]]
+id = "bong_001"
+name = "Bell"
+color = "ffc764"
+
+[[clips]]
+id = "close_001"
+name = "Shutter"
+color = "8cbeff"
+
+[[clips]]
+id = "close_002"
+name = "Case"
+color = "8cbeff"
+
+[[clips]]
+id = "close_003"
+name = "Cover"
+color = "8cbeff"
+
+[[clips]]
+id = "close_004"
+name = "Hatch"
+color = "8cbeff"
+
+[[clips]]
+id = "minimize_001"
+name = "Dusk"
+color = "90dcbf"
+
+[[clips]]
+id = "minimize_002"
+name = "Slide"
+color = "90dcbf"
+
+[[clips]]
+id = "minimize_003"
+name = "Drift"
+color = "90dcbf"
+
+[[clips]]
+id = "maximize_001"
+name = "Dawn"
+color = "ffbb86"
+
+[[clips]]
+id = "maximize_002"
+name = "Lift"
+color = "ffbb86"
+
+[[clips]]
+id = "maximize_003"
+name = "Flare"
+color = "ffbb86"
