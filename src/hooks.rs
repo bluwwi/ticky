@@ -1,4 +1,4 @@
-use crate::audio::AudioHandle;
+use crate::audio::{AudioHandle, Clip, Hit};
 use crate::packs::Pack;
 use crate::PreviewKey;
 use std::collections::HashSet;
@@ -19,25 +19,25 @@ static ENGINE: OnceLock<Arc<Engine>> = OnceLock::new();
 
 #[derive(Default)]
 struct SampleSet {
-    key_down: Vec<Arc<[u8]>>,
-    key_up: Vec<Arc<[u8]>>,
-    space: Vec<Arc<[u8]>>,
-    enter: Vec<Arc<[u8]>>,
-    backspace: Vec<Arc<[u8]>>,
-    mouse_left: Vec<Arc<[u8]>>,
-    mouse_right: Vec<Arc<[u8]>>,
-    mouse_middle: Vec<Arc<[u8]>>,
-    mouse_back: Vec<Arc<[u8]>>,
-    mouse_forward: Vec<Arc<[u8]>>,
-    wheel_up: Vec<Arc<[u8]>>,
-    wheel_down: Vec<Arc<[u8]>>,
-    wheel_left: Vec<Arc<[u8]>>,
-    wheel_right: Vec<Arc<[u8]>>,
+    key_down: Vec<Clip>,
+    key_up: Vec<Clip>,
+    space: Vec<Clip>,
+    enter: Vec<Clip>,
+    backspace: Vec<Clip>,
+    mouse_left: Vec<Clip>,
+    mouse_right: Vec<Clip>,
+    mouse_middle: Vec<Clip>,
+    mouse_back: Vec<Clip>,
+    mouse_forward: Vec<Clip>,
+    wheel_up: Vec<Clip>,
+    wheel_down: Vec<Clip>,
+    wheel_left: Vec<Clip>,
+    wheel_right: Vec<Clip>,
 }
 
 impl SampleSet {
     fn from_pack(pack: &Pack) -> Self {
-        let load = |list: &[String]| -> Vec<Arc<[u8]>> {
+        let load = |list: &[String]| -> Vec<Clip> {
             list.iter()
                 .filter_map(|relative| load_sample(&pack.dir, relative))
                 .collect()
@@ -62,7 +62,7 @@ impl SampleSet {
         }
     }
 
-    fn key_samples(&self, key: PreviewKey) -> &[Arc<[u8]>] {
+    fn key_samples(&self, key: PreviewKey) -> &[Clip] {
         match key {
             PreviewKey::Space if !self.space.is_empty() => &self.space,
             PreviewKey::Enter if !self.enter.is_empty() => &self.enter,
@@ -94,10 +94,10 @@ impl SampleSet {
     }
 }
 
-fn load_sample(dir: &Path, relative: &str) -> Option<Arc<[u8]>> {
+fn load_sample(dir: &Path, relative: &str) -> Option<Clip> {
     let path = dir.join(relative);
     match std::fs::read(&path) {
-        Ok(bytes) => Some(Arc::from(bytes)),
+        Ok(bytes) => Clip::wav(bytes),
         Err(err) => {
             eprintln!("ticky: skipping {}: {err}", path.display());
             None
@@ -153,7 +153,7 @@ impl Engine {
             .or_else(|| Self::pick(&self.cursor, &samples.enter))
             .or_else(|| Self::pick(&self.cursor, &samples.mouse_left))
             .ok_or_else(|| "This pack has no playable samples".to_string())?;
-        self.audio.play(bytes, 1.0);
+        self.audio.play(Hit::new(bytes, 1.0));
         Ok(())
     }
 
@@ -161,7 +161,7 @@ impl Engine {
         self.enabled.load(Ordering::Relaxed) && !self.muted.load(Ordering::Relaxed)
     }
 
-    fn pick(cursor: &AtomicUsize, list: &[Arc<[u8]>]) -> Option<Arc<[u8]>> {
+    fn pick(cursor: &AtomicUsize, list: &[Clip]) -> Option<Clip> {
         if list.is_empty() {
             None
         } else {
@@ -170,9 +170,9 @@ impl Engine {
         }
     }
 
-    fn emit(&self, list: &[Arc<[u8]>]) {
+    fn emit(&self, list: &[Clip]) {
         if let Some(bytes) = Self::pick(&self.cursor, list) {
-            self.audio.play(bytes, 1.0);
+            self.audio.play(Hit::new(bytes, 1.0));
         }
     }
 

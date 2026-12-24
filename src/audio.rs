@@ -2,6 +2,7 @@ use rodio::cpal::{
     platform::{WasapiDevice, WasapiHost},
     traits::HostTrait,
 };
+use rodio::Source;
 use std::{
     io::Cursor,
     sync::{
@@ -12,8 +13,127 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[derive(Clone)]
+pub struct Clip {
+    pub samples: Arc<[f32]>,
+    pub rate: u32,
+}
+
+impl Clip {
+    pub fn wav(bytes: Vec<u8>) -> Option<Self> {
+        let decoder = rodio::Decoder::new(Cursor::new(bytes)).ok()?;
+        let rate = decoder.sample_rate();
+        let channels = decoder.channels() as usize;
+        let pcm: Vec<f32> = decoder.convert_samples().collect();
+        if channels == 0 || rate == 0 || pcm.is_empty() {
+            return None;
+        }
+        let samples = pcm
+            .chunks_exact(channels)
+            .map(|frame| frame.iter().sum::<f32>() / channels as f32)
+            .collect();
+        Some(Self { samples, rate })
+    }
+}
+
+pub struct Hit {
+    pub clip: Clip,
+    pub gain: f32,
+    pub pan: f32,
+    pub pitch: f32,
+    pub tone: f32,
+    pub limit_ms: Option<f32>,
+}
+
+impl Hit {
+    pub fn new(clip: Clip, gain: f32) -> Self {
+        Self {
+            clip,
+            gain,
+            pan: 0.0,
+            pitch: 0.0,
+            tone: 0.0,
+            limit_ms: None,
+        }
+    }
+}
+
+// One shared token per live voice. Dropping a stream releases its slots too.
+struct Voice {
+    _slot: Arc<()>,
+    hit: Hit,
+    gains: [f32; 2],
+    cursor: usize,
+    frames: usize,
+    rate: u32,
+    low: f32,
+    sample: f32,
+}
+
+impl Voice {
+    fn start(hit: Hit, voices: &Arc<()>) -> Option<Self> {
+        if Arc::strong_count(voices) > 10 {
+            return None;
+        }
+        let angle = (hit.pan.clamp(-1.0, 1.0) + 1.0) * std::f32::consts::FRAC_PI_4;
+        let gains = [hit.gain * angle.cos(), hit.gain * angle.sin()];
+        let rate = (hit.clip.rate as f32 * 2f32.powf(hit.pitch / 12.0)).round() as u32;
+        let mut frames = hit.clip.samples.len();
+        if let Some(ms) = hit.limit_ms {
+            frames = frames.min((rate as f32 * ms / 1000.0) as usize);
+        }
+        Some(Self {
+            _slot: voices.clone(),
+            hit,
+            gains,
+            cursor: 0,
+            frames,
+            rate,
+            low: 0.,
+            sample: 0.,
+        })
+    }
+}
+
+impl Iterator for Voice {
+    type Item = f32;
+    fn next(&mut self) -> Option<f32> {
+        let frame = self.cursor / 2;
+        if frame >= self.frames {
+            return None;
+        }
+        let channel = self.cursor % 2;
+        if channel == 0 {
+            let input = self.hit.clip.samples[frame];
+            self.low += 0.22 * (input - self.low);
+            let tone = self.hit.tone / 100.0;
+            let u = ((self.frames - frame) as f32 / 264.0).min(1.0);
+            self.sample = (input + tone * (input - self.low)) * u * u * (3.0 - 2.0 * u);
+        }
+        self.cursor += 1;
+        Some(self.sample * self.gains[channel])
+    }
+}
+
+impl Source for Voice {
+    fn current_frame_len(&self) -> Option<usize> {
+        None
+    }
+    fn channels(&self) -> u16 {
+        2
+    }
+    fn sample_rate(&self) -> u32 {
+        self.rate
+    }
+    fn total_duration(&self) -> Option<Duration> {
+        Some(Duration::from_secs_f64(
+            self.frames as f64 / self.rate as f64,
+        ))
+    }
+}
+
 enum AudioCommand {
-    Play { bytes: Arc<[u8]>, volume: f32 },
+    Play(Hit),
     Select(Option<String>),
     Refresh,
     Shutdown,
@@ -53,8 +173,10 @@ impl AudioHandle {
         let _ = self.tx.send(AudioCommand::Select(name));
     }
 
-    pub fn play(&self, bytes: Arc<[u8]>, volume: f32) {
-        let _ = self.tx.send(AudioCommand::Play { bytes, volume });
+    pub fn play(&self, hit: Hit) {
+        if hit.gain > 0.0 {
+            let _ = self.tx.send(AudioCommand::Play(hit));
+        }
     }
 
     pub fn shutdown(&self) {
@@ -141,6 +263,7 @@ fn audio_loop(
     report: impl Fn(OutputState),
     listening: bool,
 ) {
+    let voices = Arc::new(());
     let mut output = None;
     let mut last_state = None;
     let mut next_check = Some(Instant::now());
@@ -177,16 +300,13 @@ fn audio_loop(
                 // Windows often sends a burst of notifications for a single switch.
                 next_check = Some(Instant::now() + Duration::from_millis(100));
             }
-            AudioCommand::Play { bytes, volume } => {
-                let Some(active) = output.as_ref() else {
-                    continue;
-                };
-                match active.handle.play_once(Cursor::new(bytes)) {
-                    Ok(sink) => {
-                        sink.set_volume(volume);
-                        sink.detach();
+            AudioCommand::Play(hit) => {
+                if let Some(active) = output.as_ref() {
+                    if let Some(voice) = Voice::start(hit, &voices) {
+                        if let Err(err) = active.handle.play_raw(voice) {
+                            eprintln!("ticky: playback failed: {err}");
+                        }
                     }
-                    Err(err) => eprintln!("ticky: playback failed: {err}"),
                 }
             }
             AudioCommand::Shutdown => break,
