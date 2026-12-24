@@ -35,7 +35,7 @@ pub struct Sounds {
     pub mouse_wheel_right: Vec<String>,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Deserialize, Clone, Debug, Default)]
 pub struct PackManifest {
     pub id: String,
     pub name: String,
@@ -77,9 +77,59 @@ pub fn packs_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("assets").join("packs"))
 }
 
+#[derive(Deserialize)]
+struct Library {
+    clips: Vec<Effect>,
+}
+
+#[derive(Deserialize)]
+struct Effect {
+    id: String,
+    name: String,
+}
+
+fn load_effects(dir: PathBuf) -> Vec<Pack> {
+    let Ok(text) = std::fs::read_to_string(dir.join("library.toml")) else {
+        return Vec::new();
+    };
+    let Ok(library) = toml::from_str::<Library>(&text) else {
+        return Vec::new();
+    };
+    library
+        .clips
+        .into_iter()
+        .filter_map(|clip| {
+            let file = format!("{}.wav", clip.id);
+            if !dir.join(&file).is_file() {
+                return None;
+            }
+            let family = clip.id.split('_').next().unwrap_or("effect");
+            Some(Pack {
+                dir: dir.clone(),
+                manifest: PackManifest {
+                    id: format!("fx-{}", clip.id),
+                    name: clip.name,
+                    author: "Kenney".into(),
+                    license: "CC0".into(),
+                    description: format!(
+                        "A short {family} sound from Kenney’s Interface Sounds collection."
+                    ),
+                    sounds: Sounds {
+                        key_down: vec![file.clone()],
+                        key_up: vec![file],
+                        ..Sounds::default()
+                    },
+                    ..PackManifest::default()
+                },
+            })
+        })
+        .collect()
+}
+
 pub fn load_packs() -> Vec<Pack> {
     let mut packs = Vec::new();
-    let Ok(entries) = std::fs::read_dir(packs_dir()) else {
+    let root = packs_dir();
+    let Ok(entries) = std::fs::read_dir(&root) else {
         return packs;
     };
 
@@ -105,5 +155,6 @@ pub fn load_packs() -> Vec<Pack> {
             pack.manifest.name.to_lowercase(),
         )
     });
+    packs.extend(load_effects(root.join("effects")));
     packs
 }

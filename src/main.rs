@@ -65,6 +65,7 @@ fn main() -> Result<(), slint::PlatformError> {
     engine.configure(&config);
     let settings = Rc::new(RefCell::new(config));
     engine.set_pack(loaded.get(active));
+    engine.set_mouse_pack(loaded.first());
     hooks::start(engine.clone());
 
     window.set_status(initial_status(loaded.len()).into());

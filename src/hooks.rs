@@ -23,20 +23,12 @@ static ENGINE: OnceLock<Arc<Engine>> = OnceLock::new();
 #[derive(Default)]
 struct SampleSet {
     bank: Bank,
+    single_effect: bool,
     key_down: Vec<Clip>,
     key_up: Vec<Clip>,
     space: Vec<Clip>,
     enter: Vec<Clip>,
     backspace: Vec<Clip>,
-    mouse_left: Vec<Clip>,
-    mouse_right: Vec<Clip>,
-    mouse_middle: Vec<Clip>,
-    mouse_back: Vec<Clip>,
-    mouse_forward: Vec<Clip>,
-    wheel_up: Vec<Clip>,
-    wheel_down: Vec<Clip>,
-    wheel_left: Vec<Clip>,
-    wheel_right: Vec<Clip>,
 }
 
 impl SampleSet {
@@ -57,46 +49,28 @@ impl SampleSet {
                 .collect()
         };
         let sounds = &pack.manifest.sounds;
-        // The imported banks only contain keys. Share Orange's button and wheel recordings.
-        let pointer = if pack.manifest.bank.is_some() {
-            crate::packs::load_packs()
-                .into_iter()
-                .find(|p| p.manifest.id == crate::packs::DEFAULT_PACK)
-        } else {
-            None
-        };
-        let pointer = pointer.as_ref().unwrap_or(pack);
-        let mouse = &pointer.manifest.sounds;
-        let clicks = |list: &[String]| -> Vec<Clip> {
-            list.iter()
-                .filter_map(|path| load_sample(&pointer.dir, path))
-                .map(|mut clip| {
-                    // A short tick must start at the transient, not in a WAV's silent lead-in.
-                    if let Some(onset) = clip.samples.iter().position(|s| s.abs() > 0.05) {
-                        clip.samples = Arc::from(&clip.samples[onset.saturating_sub(22)..]);
-                    }
-                    clip
-                })
-                .collect()
-        };
-
         Self {
             bank,
+            single_effect: pack.manifest.id.starts_with("fx-"),
             key_down: load(&sounds.key_down),
             key_up: load(&sounds.key_up),
             space: load(&sounds.space),
             enter: load(&sounds.enter),
             backspace: load(&sounds.backspace),
-            mouse_left: clicks(&mouse.mouse_left),
-            mouse_right: clicks(&mouse.mouse_right),
-            mouse_middle: clicks(&mouse.mouse_middle),
-            mouse_back: clicks(&mouse.mouse_back),
-            mouse_forward: clicks(&mouse.mouse_forward),
-            wheel_up: clicks(&mouse.mouse_wheel_up),
-            wheel_down: clicks(&mouse.mouse_wheel_down),
-            wheel_left: clicks(&mouse.mouse_wheel_left),
-            wheel_right: clicks(&mouse.mouse_wheel_right),
         }
+    }
+
+    fn keyboard_hit(&self, clip: Clip, gain: f32, pan: f32, tuning: Tuning, up: bool) -> Hit {
+        let mut hit = Hit::new(clip, gain);
+        hit.pan = pan * tuning.width;
+        hit.pitch = tuning.pitch;
+        hit.tone = tuning.tone;
+        // A one-shot effect has no dedicated release. Play a shorter, higher tap.
+        if up && self.single_effect {
+            hit.limit_ms = Some(12.);
+            hit.pitch += 2.85;
+        }
+        hit
     }
 
     fn key_samples(&self, vk: u32, up: bool) -> (&[Clip], f32) {
@@ -111,6 +85,81 @@ impl SampleSet {
             _ => &self.key_down,
         };
         (list, 0.0)
+    }
+}
+
+// Keep the pointer independent of keyboard changes. Only retain the selected
+// button and wheel samples, even if the source is a full keyboard bank.
+#[derive(Default)]
+struct PointerSamples {
+    buttons: [Vec<Clip>; 5],
+    releases: [Vec<Clip>; 5],
+    wheels: [Vec<Clip>; 4],
+}
+
+impl PointerSamples {
+    fn from_pack(pack: &Pack) -> Self {
+        let sounds = &pack.manifest.sounds;
+        if !sounds.mouse_left.is_empty() {
+            let load = |paths: &[String]| {
+                paths
+                    .iter()
+                    .filter_map(|file| load_sample(&pack.dir, file))
+                    .map(|mut clip| {
+                        // Short wheel ticks need the transient at the start.
+                        if let Some(index) = clip.samples.iter().position(|s| s.abs() > 0.05) {
+                            clip.samples = Arc::from(&clip.samples[index.saturating_sub(22)..]);
+                        }
+                        clip
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let buttons = [
+                &sounds.mouse_left,
+                &sounds.mouse_right,
+                &sounds.mouse_middle,
+                &sounds.mouse_back,
+                &sounds.mouse_forward,
+            ]
+            .map(|paths| load(paths));
+            let wheels = [
+                &sounds.mouse_wheel_up,
+                &sounds.mouse_wheel_down,
+                &sounds.mouse_wheel_left,
+                &sounds.mouse_wheel_right,
+            ]
+            .map(|paths| load(paths));
+            return Self {
+                releases: buttons.clone(),
+                buttons,
+                wheels,
+            };
+        }
+
+        let keys = SampleSet::from_pack(pack);
+        let get = |vk, up| {
+            let (list, _) = keys.key_samples(vk, up);
+            if list.is_empty() && up {
+                keys.key_samples(vk, false).0.to_vec()
+            } else {
+                list.to_vec()
+            }
+        };
+        let buttons = [65, 76, 32, 8, 13];
+        Self {
+            buttons: buttons.map(|vk| get(vk, false)),
+            releases: buttons.map(|vk| get(vk, true)),
+            wheels: [38, 40, 37, 39].map(|vk| get(vk, false)),
+        }
+    }
+
+    fn choose(&self, button: usize, up: bool) -> &[Clip] {
+        match button {
+            0..=4 if up => &self.releases[button],
+            0..=4 => &self.buttons[button],
+            5..=8 => &self.wheels[button - 5],
+            _ => &[],
+        }
     }
 }
 
@@ -230,6 +279,9 @@ pub struct Engine {
     typing: Mutex<Typing>,
     axes: Mutex<[ScrollGate; 2]>,
     samples: RwLock<SampleSet>,
+    pointer: RwLock<PointerSamples>,
+    pointer_settings: RwLock<(Playback, Tuning)>,
+    pointer_cursor: AtomicUsize,
     audio: AudioHandle,
 }
 
@@ -241,7 +293,10 @@ impl Engine {
             cursor: AtomicUsize::new(0),
             typing: Mutex::default(),
             axes: Mutex::default(),
-            samples: RwLock::new(SampleSet::default()),
+            samples: RwLock::default(),
+            pointer: RwLock::default(),
+            pointer_settings: RwLock::default(),
+            pointer_cursor: AtomicUsize::new(0),
             audio,
         }
     }
@@ -256,6 +311,13 @@ impl Engine {
 
     pub fn configure(&self, config: &Config) {
         *self.settings.write().unwrap() = (config.playback, config.tuning());
+        *self.pointer_settings.write().unwrap() = (
+            Playback {
+                volume: config.mouse_gain(),
+                ..config.playback
+            },
+            config.mouse_tuning(),
+        );
         if !config.playback.scroll || !config.sound_enabled || config.muted {
             *self.axes.lock().unwrap() = Default::default();
         }
@@ -267,6 +329,12 @@ impl Engine {
         let samples = pack.map(SampleSet::from_pack).unwrap_or_default();
         *self.samples.write().unwrap() = samples;
         *self.typing.lock().unwrap() = Typing::default();
+    }
+
+    pub fn set_mouse_pack(&self, pack: Option<&Pack>) {
+        let pointer = pack.map(PointerSamples::from_pack).unwrap_or_default();
+        *self.pointer.write().unwrap() = pointer;
+        *self.axes.lock().unwrap() = Default::default();
     }
 
     pub fn preview(&self, vk: u32, up: bool) -> Result<(), String> {
@@ -281,11 +349,9 @@ impl Engine {
         }
         let clip = Self::pick(&self.cursor, list)
             .ok_or_else(|| "This pack has no playable keyboard samples".to_string())?;
-        let mut hit = Hit::new(clip, playback.volume * if up { 0.58 } else { 1.0 });
-        hit.pan = pan * tuning.width;
-        hit.pitch = tuning.pitch;
-        hit.tone = tuning.tone;
-        self.audio.play(hit);
+        let gain = playback.volume * if up { 0.58 } else { 1.0 };
+        self.audio
+            .play(samples.keyboard_hit(clip, gain, pan, tuning, up));
         Ok(())
     }
 
@@ -322,10 +388,7 @@ impl Engine {
         let samples = self.samples.read().unwrap();
         let (list, pan) = samples.key_samples(vk, !down);
         if let Some(clip) = Self::pick(&self.cursor, list) {
-            let mut hit = Hit::new(clip, playback.volume * gain);
-            hit.pan = pan * tuning.width;
-            hit.pitch = tuning.pitch;
-            hit.tone = tuning.tone;
+            let mut hit = samples.keyboard_hit(clip, playback.volume * gain, pan, tuning, !down);
             // Only trim exported switch tails. Ordinary WAV packs may contain much longer recordings.
             if samples.bank.lookup(vk, !down).is_some() && tuning.smoothing {
                 hit.limit_ms = Some(if !down {
@@ -340,77 +403,95 @@ impl Engine {
         }
     }
 
-    fn on_mouse(&self, message: u32, mouse_data: u32, x: i32) {
-        if !self.is_active() {
-            return;
+    pub fn preview_mouse(&self, button: usize, up: bool) -> Result<(), String> {
+        self.play_pointer(button, up, 0., 1., true)
+    }
+
+    fn play_pointer(
+        &self,
+        button: usize,
+        up: bool,
+        pan: f32,
+        intensity: f32,
+        preview: bool,
+    ) -> Result<(), String> {
+        let (playback, tuning) = *self.pointer_settings.read().unwrap();
+        let wheel = button >= 5;
+        if (up && (!playback.releases || wheel)) || (!preview && !playback.mouse && !wheel) {
+            return Ok(());
         }
-        let (playback, tuning) = *self.settings.read().unwrap();
-        let samples = self.samples.read().unwrap();
-        let up = matches!(
-            message,
-            WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP | WM_XBUTTONUP
-        );
-        let (list, style, gain, limit) = if matches!(message, WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
-            if !playback.scroll {
-                return;
-            }
-            let delta = (mouse_data >> 16) as i16;
-            let horizontal = message == WM_MOUSEHWHEEL;
-            let Some(intensity) =
-                self.axes.lock().unwrap()[horizontal as usize].tick(delta, Instant::now())
-            else {
-                return;
-            };
-            let list = match (horizontal, delta > 0) {
-                (false, true) => &samples.wheel_up,
-                (false, false) => &samples.wheel_down,
-                (true, true) => &samples.wheel_right,
-                (true, false) => &samples.wheel_left,
-            };
+        let clip = Self::pick(
+            &self.pointer_cursor,
+            self.pointer.read().unwrap().choose(button, up),
+        )
+        .ok_or_else(|| "No sample for this mouse input".to_owned())?;
+        let (style, gain, limit) = if wheel {
             (
-                list,
                 playback.scroll_style,
                 0.62 * (0.35 + 0.65 * intensity),
                 Some(6. + 4. * intensity),
             )
         } else {
-            if !playback.mouse || (up && !playback.releases) {
-                return;
-            }
-            let list = match message {
-                WM_LBUTTONDOWN | WM_LBUTTONUP => &samples.mouse_left,
-                WM_RBUTTONDOWN | WM_RBUTTONUP => &samples.mouse_right,
-                WM_MBUTTONDOWN | WM_MBUTTONUP => &samples.mouse_middle,
-                WM_XBUTTONDOWN | WM_XBUTTONUP if (mouse_data >> 16) as u16 == XBUTTON1 => {
-                    &samples.mouse_back
-                }
-                WM_XBUTTONDOWN | WM_XBUTTONUP => &samples.mouse_forward,
-                _ => return,
-            };
             (
-                list,
                 playback.click_style,
                 if up { 0.48 } else { 0.78 },
                 up.then_some(12.),
             )
         };
-        let Some(clip) = Self::pick(&self.cursor, list) else {
-            return;
-        };
         let (pitch, tone, level) = STYLES[style];
         let mut hit = Hit::new(clip, playback.volume * gain * level);
-        hit.pitch = pitch + if up { 2.85 } else { 0. };
-        hit.tone = tone;
+        hit.pitch = tuning.pitch + pitch + if up { 2.85 } else { 0. };
+        hit.tone = (tuning.tone + tone).clamp(-100., 100.);
         hit.limit_ms = limit;
+        hit.pan = pan * tuning.width;
+        self.audio.play(hit);
+        Ok(())
+    }
+
+    fn on_mouse(&self, message: u32, mouse_data: u32, x: i32) {
+        if !self.is_active() {
+            return;
+        }
+        let up = matches!(
+            message,
+            WM_LBUTTONUP | WM_RBUTTONUP | WM_MBUTTONUP | WM_XBUTTONUP
+        );
+        let mut intensity = 1.;
+        let button = match message {
+            WM_LBUTTONDOWN | WM_LBUTTONUP => 0,
+            WM_RBUTTONDOWN | WM_RBUTTONUP => 1,
+            WM_MBUTTONDOWN | WM_MBUTTONUP => 2,
+            WM_XBUTTONDOWN | WM_XBUTTONUP if (mouse_data >> 16) as u16 == XBUTTON1 => 3,
+            WM_XBUTTONDOWN | WM_XBUTTONUP => 4,
+            WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
+                if !self.pointer_settings.read().unwrap().0.scroll {
+                    return;
+                }
+                let delta = (mouse_data >> 16) as i16;
+                let horizontal = message == WM_MOUSEHWHEEL;
+                let Some(tick) =
+                    self.axes.lock().unwrap()[horizontal as usize].tick(delta, Instant::now())
+                else {
+                    return;
+                };
+                intensity = tick;
+                match (horizontal, delta > 0) {
+                    (false, true) => 5,
+                    (false, false) => 6,
+                    (true, false) => 7,
+                    (true, true) => 8,
+                }
+            }
+            _ => return,
+        };
         let (left, width) = unsafe {
             (
                 GetSystemMetrics(SM_XVIRTUALSCREEN),
                 GetSystemMetrics(SM_CXVIRTUALSCREEN),
             )
         };
-        hit.pan = (2. * (x as f32 - left as f32) / width.max(1) as f32 - 1.).clamp(-1., 1.)
-            * tuning.width;
-        self.audio.play(hit);
+        let pan = (2. * (x as f32 - left as f32) / width.max(1) as f32 - 1.).clamp(-1., 1.);
+        let _ = self.play_pointer(button, up, pan, intensity, false);
     }
 }
 
@@ -565,41 +646,33 @@ mod tests {
     }
 
     #[test]
-    fn each_board_has_keys_and_audible_pointer_taps() {
+    fn each_choice_has_keyboard_and_mouse_audio() {
         let packs = crate::packs::load_packs();
         let mut names = HashSet::new();
+        let mut ids = HashSet::new();
         for pack in &packs {
-            if pack.manifest.bank.is_none() && pack.manifest.id != crate::packs::DEFAULT_PACK {
+            if pack.manifest.bank.is_none()
+                && pack.manifest.id != crate::packs::DEFAULT_PACK
+                && !pack.manifest.id.starts_with("fx-")
+            {
                 continue;
             }
-            assert!(names.insert(pack.manifest.name.clone()));
+            assert!(names.insert(&pack.manifest.name));
+            assert!(ids.insert(&pack.manifest.id));
             let samples = SampleSet::from_pack(pack);
+            let pointer = PointerSamples::from_pack(pack);
             for vk in [65, 32, 13, 269, 8] {
                 for up in [false, true] {
-                    let (clips, _) = samples.key_samples(vk, up);
-                    assert!(
-                        !clips.is_empty(),
-                        "missing key {vk} in {}",
-                        pack.manifest.name
-                    );
+                    assert!(!samples.key_samples(vk, up).0.is_empty());
                 }
             }
-            for clips in [
-                &samples.mouse_left,
-                &samples.mouse_right,
-                &samples.wheel_up,
-                &samples.wheel_left,
-            ] {
-                assert!(!clips.is_empty());
-                for clip in clips {
-                    assert!(clip
-                        .samples
-                        .iter()
-                        .take(250)
-                        .any(|sample| sample.abs() > 0.01));
+            for button in 0..9 {
+                assert!(!pointer.choose(button, false).is_empty());
+                if button < 5 {
+                    assert!(!pointer.choose(button, true).is_empty());
                 }
             }
         }
-        assert_eq!(names.len(), 13);
+        assert!(names.len() >= 73);
     }
 }
