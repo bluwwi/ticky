@@ -11,12 +11,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{IsZoomed, SendMessageW, WM_KEY
 
 slint::slint! {
     #[edition = "1.19"]
-    export component AppWindow inherits Window {
-        title: "Ticky tray test";
-        preferred-width: 260px;
-        preferred-height: 70px;
-        Text { text: "Testing Ticky tray controls"; }
-    }
+    export { AppWindow } from "../src/app.slint";
 }
 
 // Exercise the native input path on the test HWND only, without system-wide input.
@@ -53,7 +48,6 @@ fn maximized_keyboard_input_survives_tray_restore_and_relaunch() {
     });
     window.show().unwrap();
     foreground::attach(&window);
-    window.window().set_maximized(true);
     let stage = Rc::new(Cell::new(0));
     let timer = Timer::default();
     let progress = stage.clone();
@@ -68,14 +62,22 @@ fn maximized_keyboard_input_survives_tray_restore_and_relaunch() {
             return;
         }
         match (step, visible) {
-            (0 | 2, true) => {
-                press_a(&app, step == 0);
+            (0, true) => {
+                let size = app.window().size().to_logical(app.window().scale_factor());
+                assert!(
+                    (size.width - 800.).abs() <= 1. && (size.height - 640.).abs() <= 1.,
+                    "unexpected initial window size {size:?}"
+                );
+                app.window().set_maximized(true);
+            }
+            (1 | 3, true) => {
+                press_a(&app, step == 1);
                 app.window()
                     .dispatch_event(slint::platform::WindowEvent::CloseRequested);
             }
-            (1, false) => tray.click_icon(),
-            (3, false) => assert!(tray::Tray::acquire().unwrap().is_none()),
-            (4, true) => {
+            (2, false) => tray.click_icon(),
+            (4, false) => assert!(tray::Tray::acquire().unwrap().is_none()),
+            (5, true) => {
                 press_a(&app, false);
                 slint::quit_event_loop().unwrap();
             }
@@ -86,7 +88,7 @@ fn maximized_keyboard_input_survives_tray_restore_and_relaunch() {
     slint::run_event_loop_until_quit().unwrap();
     assert_eq!(
         stage.get(),
-        5,
+        6,
         "close/restore failed at stage {}",
         stage.get()
     );
