@@ -293,6 +293,7 @@ export component AppWindow inherits Window {
     in-out property <bool> smoothing: true;
     in-out property <int> click-style;
     in-out property <int> scroll-style;
+    in property <float> volume-limit: 100;
     in-out property <float> volume: 35;
     in-out property <float> tone;
     in-out property <float> pitch;
@@ -769,6 +770,7 @@ export component AppWindow inherits Window {
             Rectangle { height: 1px; background: #323338; }
             Adjustment {
                 label: "Volume";
+                maximum: root.volume-limit;
                 accent: root.accent;
                 value <=> root.volume;
 

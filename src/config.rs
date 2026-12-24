@@ -3,6 +3,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
+/// Linear gain, where 1.0 is the original recording level.
+pub const MAX_VOLUME: f32 = 2.0;
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(default)]
 pub struct Tuning {
@@ -95,10 +98,12 @@ impl Config {
     }
 
     pub fn load() -> Self {
-        let mut config: Self = fs::read_to_string(config_path())
-            .ok()
-            .and_then(|text| toml::from_str(&text).ok())
-            .unwrap_or_default();
+        let text = fs::read_to_string(config_path()).unwrap_or_default();
+        Self::from_toml(&text)
+    }
+
+    fn from_toml(text: &str) -> Self {
+        let mut config: Self = toml::from_str(text).unwrap_or_default();
         fn bounded(value: f32, min: f32, max: f32, fallback: f32) -> f32 {
             if value.is_finite() {
                 value.clamp(min, max)
@@ -107,7 +112,7 @@ impl Config {
             }
         }
         let playback = &mut config.playback;
-        playback.volume = bounded(playback.volume, 0., 1., 0.35);
+        playback.volume = bounded(playback.volume, 0., MAX_VOLUME, Playback::default().volume);
         if playback.click_style >= 6 {
             playback.click_style = 0;
         }
@@ -138,6 +143,20 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn boosted_volume_survives_reload_and_stays_in_bounds() {
+        for gain in [0.0, 0.35, 1.0, 1.5, MAX_VOLUME] {
+            let mut config = Config::default();
+            config.playback.volume = gain;
+            let saved = toml::to_string(&config).unwrap();
+            assert_eq!(Config::from_toml(&saved).playback.volume, gain);
+        }
+        for (value, expected) in [("-1.0", 0.), ("100.0", MAX_VOLUME), ("nan", 0.35)] {
+            let text = format!("[playback]\nvolume = {value}");
+            assert_eq!(Config::from_toml(&text).playback.volume, expected);
+        }
+    }
 
     #[test]
     fn profiles_retain_tuning_and_share_volume() {

@@ -58,6 +58,26 @@ fn output_display_tracks_mode_and_actual_device() {
         screen.dispatch_event(WindowEvent::PointerPressed { position, button });
         screen.dispatch_event(WindowEvent::PointerReleased { position, button });
     };
+    // Drag beyond the track to exercise the upper stop, then check playback gain.
+    {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        let start = slint::LogicalPosition::new(520., 568.);
+        let end = slint::LogicalPosition::new(790., 568.);
+        let button = PointerEventButton::Left;
+        screen.dispatch_event(WindowEvent::PointerMoved { position: start });
+        screen.dispatch_event(WindowEvent::PointerPressed {
+            position: start,
+            button,
+        });
+        screen.dispatch_event(WindowEvent::PointerMoved { position: end });
+        screen.dispatch_event(WindowEvent::PointerReleased {
+            position: end,
+            button,
+        });
+    }
+    assert_eq!(window.get_volume(), 200.);
+    read_settings(&window, &mut config);
+    assert_eq!(config.playback.volume, 2.0);
     let previews = Rc::new(RefCell::new(Vec::new()));
     let events = previews.clone();
     window.on_preview(move |key, up| events.borrow_mut().push((preview_code(&key), up)));

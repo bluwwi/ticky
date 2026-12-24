@@ -358,6 +358,7 @@ fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
 fn show_settings(window: &AppWindow, config: &config::Config) {
     let playback = config.playback;
     let tuning = config.tuning();
+    window.set_volume_limit(config::MAX_VOLUME * 100.);
     window.set_volume(playback.volume * 100.);
     window.set_keyboard_on(playback.keyboard);
     window.set_releases(playback.releases);
@@ -374,7 +375,7 @@ fn show_settings(window: &AppWindow, config: &config::Config) {
 
 fn read_settings(window: &AppWindow, config: &mut config::Config) {
     config.playback = config::Playback {
-        volume: window.get_volume() / 100.,
+        volume: (window.get_volume() / 100.).clamp(0., config::MAX_VOLUME),
         keyboard: window.get_keyboard_on(),
         releases: window.get_releases(),
         mouse: window.get_mouse_on(),
