@@ -359,6 +359,7 @@ component Adjustment inherits HorizontalLayout {
 
 component SelectField inherits Rectangle {
     in property <string> label;
+    in property <bool> sound-picker;
     in property <[string]> model;
     in property <bool> enabled: true;
     in-out property <int> current-index;
@@ -369,28 +370,37 @@ component SelectField inherits Rectangle {
     forward-focus: input;
     clip: true;
     border-radius: 10px;
-    input := ComboBox {
-        width: 100%;
-        height: 100%;
+    hover := TouchArea {
         enabled: root.enabled;
-        accessible-label: root.label;
-        model: root.model;
-        current-index <=> root.current-index;
-        selected(name) => { root.selected(name); }
+        mouse-cursor: pointer;
+        input := ComboBox {
+            width: 100%;
+            height: 100%;
+            enabled: root.enabled;
+            accessible-label: root.label;
+            model: root.model;
+            current-index <=> root.current-index;
+            selected(name) => { root.selected(name); }
+        }
     }
     Rectangle {
-        background: #191919;
+        background: hover.has-hover ? #252525 : #191919;
         border-radius: 10px;
         border-width: 1px;
-        border-color: input.has-focus ? Theme.orange : #303030;
+        border-color: input.has-focus ? Theme.orange : hover.has-hover ? #626262 : #303030;
+        animate background, border-color {
+            delay: hover.has-hover ? Theme.hover-delay : 0ms;
+            duration: Theme.hover-time;
+            easing: ease-out;
+        }
         HorizontalLayout {
             padding-left: 16px;
             padding-right: 16px;
             spacing: 8px;
             Text {
                 text: root.model.length > 0 ? input.current-value : "Unavailable";
-                font-size: 14px;
-                font-weight: 600;
+                font-size: root.sound-picker ? 15px : 14px;
+                font-weight: root.sound-picker ? 750 : 600;
                 color: root.enabled ? Theme.text : Theme.secondary;
                 vertical-alignment: center;
                 overflow: elide;
@@ -403,7 +413,8 @@ component SelectField inherits Rectangle {
                 cross-axis-self-alignment: center;
                 viewbox-width: 12;
                 viewbox-height: 8;
-                stroke: Theme.secondary;
+                stroke: hover.has-hover || input.has-focus ? Theme.orange : Theme.secondary;
+                animate stroke { duration: Theme.hover-time; easing: ease-out; }
                 stroke-width: 1.6px;
                 stroke-line-cap: round;
                 commands: "M1 1.5 L6 6.5 L11 1.5";
@@ -435,17 +446,19 @@ component SoundSelect inherits VerticalLayout {
     private property <string> device: root.mouse ? "Mouse" : "Keyboard";
     callback activate();
     callback pick(int);
-    spacing: 8px;
+    spacing: 4px;
     horizontal-stretch: 1;
-    Control {
+    device-label := Control {
         label: "Preview and tune " + root.device;
-        height: 22px;
+        height: 26px;
+        border-radius: 8px;
         activate => { root.activate(); }
         Path {
-            x: 0; width: 19px; height: 19px;
+            x: 8px; width: 19px; height: 19px;
             viewbox-width: 24;
             viewbox-height: 24;
-            stroke: root.active ? Theme.orange : Theme.secondary;
+            stroke: root.active || device-label.hovered ? Theme.orange : Theme.secondary;
+            animate stroke { duration: Theme.hover-time; easing: ease-out; }
             stroke-width: 1.8px;
             stroke-line-cap: round;
             commands: root.mouse
@@ -453,16 +466,17 @@ component SoundSelect inherits VerticalLayout {
                 : "M4 5 H20 Q22 5 22 7 V17 Q22 19 20 19 H4 Q2 19 2 17 V7 Q2 5 4 5 Z M6 9 h0.1 M10 9 h0.1 M14 9 h0.1 M18 9 h0.1 M6 12 h0.1 M10 12 h0.1 M14 12 h0.1 M18 12 h0.1 M9 15 h6";
         }
         Text {
-            x: 26px;
+            x: 35px;
             text: root.device;
-            font-size: 13px;
-            font-weight: 750;
+            font-size: 14px;
+            font-weight: 800;
             color: Theme.text;
             vertical-alignment: center;
         }
     }
     SelectField {
         label: root.device + " sound";
+        sound-picker: true;
         enabled: root.names.length > 0;
         model: root.names;
         current-index <=> root.index;
