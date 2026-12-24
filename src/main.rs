@@ -9,7 +9,7 @@ mod packs;
 
 slint::slint! {
     #[edition = "1.19"]
-    export { AppWindow, PackInfo } from "app.slint";
+    export { AppWindow, PackInfo, PreviewKey } from "app.slint";
 }
 
 use slint::{ModelRc, SharedString, VecModel};
@@ -115,7 +115,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = weak.clone();
         let packs = packs.clone();
         let engine = engine.clone();
-        move || {
+        move |key| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
@@ -130,7 +130,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 .map(|pack| pack.manifest.name.clone())
                 .unwrap_or_else(|| "selected pack".to_string());
 
-            match engine.preview() {
+            match engine.preview(key) {
                 Ok(()) => window.set_status(format!("Previewed {name}").into()),
                 Err(err) => window.set_status(err.into()),
             }

@@ -1,12 +1,16 @@
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
+pub const DEFAULT_PACK: &str = "orange";
+
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Sounds {
     #[serde(default)]
     pub key_down: Vec<String>,
     #[serde(default)]
     pub key_up: Vec<String>,
+    #[serde(default)]
+    pub space: Vec<String>,
     #[serde(default)]
     pub enter: Vec<String>,
     #[serde(default)]
@@ -92,6 +96,12 @@ pub fn load_packs() -> Vec<Pack> {
         }
     }
 
-    packs.sort_by_key(|pack| pack.manifest.name.to_lowercase());
+    // Startup and reload fall back to the first pack if a saved ID is missing.
+    packs.sort_by_key(|pack| {
+        (
+            pack.manifest.id != DEFAULT_PACK,
+            pack.manifest.name.to_lowercase(),
+        )
+    });
     packs
 }

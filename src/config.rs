@@ -17,7 +17,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            active_pack: "classic-office".to_owned(),
+            active_pack: crate::packs::DEFAULT_PACK.to_owned(),
             sound_enabled: true,
             muted: false,
             output_override: None,

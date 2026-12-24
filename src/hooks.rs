@@ -1,11 +1,12 @@
 use crate::audio::AudioHandle;
 use crate::packs::Pack;
+use crate::PreviewKey;
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
-use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_RETURN};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_RETURN, VK_SPACE};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
     UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLMHF_INJECTED, MSG,
@@ -20,6 +21,7 @@ static ENGINE: OnceLock<Arc<Engine>> = OnceLock::new();
 struct SampleSet {
     key_down: Vec<Arc<[u8]>>,
     key_up: Vec<Arc<[u8]>>,
+    space: Vec<Arc<[u8]>>,
     enter: Vec<Arc<[u8]>>,
     backspace: Vec<Arc<[u8]>>,
     mouse_left: Vec<Arc<[u8]>>,
@@ -45,6 +47,7 @@ impl SampleSet {
         Self {
             key_down: load(&sounds.key_down),
             key_up: load(&sounds.key_up),
+            space: load(&sounds.space),
             enter: load(&sounds.enter),
             backspace: load(&sounds.backspace),
             mouse_left: load(&sounds.mouse_left),
@@ -59,10 +62,20 @@ impl SampleSet {
         }
     }
 
+    fn key_samples(&self, key: PreviewKey) -> &[Arc<[u8]>] {
+        match key {
+            PreviewKey::Space if !self.space.is_empty() => &self.space,
+            PreviewKey::Enter if !self.enter.is_empty() => &self.enter,
+            PreviewKey::Backspace if !self.backspace.is_empty() => &self.backspace,
+            _ => &self.key_down,
+        }
+    }
+
     fn count(&self) -> usize {
         [
             &self.key_down,
             &self.key_up,
+            &self.space,
             &self.enter,
             &self.backspace,
             &self.mouse_left,
@@ -133,9 +146,9 @@ impl Engine {
         count
     }
 
-    pub fn preview(&self) -> Result<(), String> {
+    pub fn preview(&self, key: PreviewKey) -> Result<(), String> {
         let samples = self.samples.read().unwrap();
-        let bytes = Self::pick(&self.cursor, &samples.key_down)
+        let bytes = Self::pick(&self.cursor, samples.key_samples(key))
             .or_else(|| Self::pick(&self.cursor, &samples.key_up))
             .or_else(|| Self::pick(&self.cursor, &samples.enter))
             .or_else(|| Self::pick(&self.cursor, &samples.mouse_left))
@@ -180,15 +193,16 @@ impl Engine {
         }
 
         let samples = self.samples.read().unwrap();
-        let list = if vk == VK_RETURN.0 as u32 && !samples.enter.is_empty() {
-            &samples.enter
-        } else if vk == VK_BACK.0 as u32 && !samples.backspace.is_empty() {
-            &samples.backspace
+        let key = if vk == VK_SPACE.0 as u32 {
+            PreviewKey::Space
+        } else if vk == VK_RETURN.0 as u32 {
+            PreviewKey::Enter
+        } else if vk == VK_BACK.0 as u32 {
+            PreviewKey::Backspace
         } else {
-            &samples.key_down
+            PreviewKey::Tap
         };
-
-        self.emit(list);
+        self.emit(samples.key_samples(key));
     }
 
     fn on_mouse(&self, message: u32, mouse_data: u32) {

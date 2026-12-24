@@ -20,8 +20,12 @@ fn output_display_tracks_mode_and_actual_device() {
     window.show().unwrap();
     let packs = packs::load_packs();
     set_pack_model(&window, &packs);
-    window.set_current_pack(1);
-    window.set_status("4 sound packs loaded".into());
+    assert_eq!(
+        packs[0].manifest.id,
+        crate::config::Config::default().active_pack
+    );
+    window.set_current_pack(0);
+    window.set_status(format!("{} sound packs loaded", packs.len()).into());
     let mut state = audio::OutputState {
         devices: vec![
             "Headphones (USB Audio)".into(),
@@ -50,12 +54,22 @@ fn output_display_tracks_mode_and_actual_device() {
         screen.dispatch_event(WindowEvent::PointerPressed { position, button });
         screen.dispatch_event(WindowEvent::PointerReleased { position, button });
     };
-    let previews = Rc::new(std::cell::Cell::new(0));
-    let count = previews.clone();
-    window.on_preview(move || count.set(count.get() + 1));
+    let previews = Rc::new(RefCell::new(Vec::new()));
+    let events = previews.clone();
+    window.on_preview(move |key| events.borrow_mut().push(key));
     click(540., 290.);
     click(755., 98.);
-    assert_eq!(previews.get(), 2);
+    click(720., 220.);
+    click(738., 180.);
+    assert_eq!(
+        *previews.borrow(),
+        [
+            PreviewKey::Space,
+            PreviewKey::Tap,
+            PreviewKey::Enter,
+            PreviewKey::Backspace,
+        ]
+    );
     click(190., 555.);
     assert!(window.get_muted());
     click(190., 555.);
@@ -66,7 +80,6 @@ fn output_display_tracks_mode_and_actual_device() {
     show_output(&window, state.clone());
     assert_eq!(window.get_output_device_index(), 1);
     assert!(window.get_fallback());
-    window.set_current_pack(2);
     render(756, 580);
     state.active = None;
     show_output(&window, state.clone());

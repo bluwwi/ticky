@@ -254,16 +254,28 @@ mod tests {
     use std::path::Path;
 
     #[test]
-    fn pack_wav_decodes_to_samples() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("assets/packs/classic-office/samples/down-01.wav");
-        let bytes = std::fs::read(&path).unwrap();
-        let samples: Vec<i16> = rodio::Decoder::new(Cursor::new(bytes)).unwrap().collect();
-        let peak = samples
-            .iter()
-            .fold(0_i16, |peak, sample| peak.max(sample.abs()));
-        assert!(!samples.is_empty());
-        assert!(peak > 300, "peak was {peak}");
+    fn bundled_packs_have_playable_samples() {
+        let id = "orange";
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("assets/packs")
+            .join(id);
+        let text = std::fs::read_to_string(dir.join("pack.toml")).unwrap();
+        let manifest: crate::packs::PackManifest = toml::from_str(&text).unwrap();
+        assert_eq!(manifest.id, id);
+        assert!(!manifest.sounds.key_down.is_empty());
+        let pack = text.parse::<toml::Table>().unwrap();
+        for paths in pack["sounds"].as_table().unwrap().values() {
+            for file in paths.as_array().unwrap() {
+                let path = dir.join(file.as_str().unwrap());
+                let bytes = std::fs::read(&path).unwrap();
+                let peak = rodio::Decoder::new(Cursor::new(bytes))
+                    .unwrap()
+                    .map(i16::unsigned_abs)
+                    .max()
+                    .unwrap();
+                assert!(peak > 300, "{} is too quiet", path.display());
+            }
+        }
     }
 
     #[test]

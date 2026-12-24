@@ -122,10 +122,12 @@ component Keycap inherits Rectangle {
     }
 }
 
+export enum PreviewKey { tap, space, enter, backspace }
+
 component Keyboard inherits Rectangle {
     in property <color> accent;
     in property <bool> enabled;
-    callback preview();
+    callback preview(PreviewKey);
     border-radius: 16px;
     background: @linear-gradient(135deg, root.accent.with-alpha(0.13), #ffffff08);
 
@@ -156,7 +158,11 @@ component Keyboard inherits Rectangle {
                     tint: (i == 0 && j == 0) || key == "Enter" || key == "" ? root.accent
                         : i == 3 || j == 0 || key == "Del" ? #a5a6ac : #e8e5e0;
                     interactive: root.enabled;
-                    hit => { root.preview(); }
+                    hit => {
+                        root.preview(key == "" ? PreviewKey.space :
+                            key == "Enter" ? PreviewKey.enter :
+                            key == "Del" ? PreviewKey.backspace : PreviewKey.tap);
+                    }
                 }
             }
         }
@@ -240,7 +246,7 @@ export component AppWindow inherits Window {
     callback select-pack(int);
     callback select-output(int, string);
     callback apply();
-    callback preview();
+    callback preview(PreviewKey);
     callback reload-packs();
     callback open-data();
     callback show-about();
@@ -282,7 +288,7 @@ export component AppWindow inherits Window {
             MenuItem {
                 title: "Preview selected pack";
                 shortcut: @keys(Control + P);
-                activated => { root.preview(); }
+                activated => { root.preview(PreviewKey.tap); }
             }
 
             MenuSeparator {}
@@ -312,7 +318,7 @@ export component AppWindow inherits Window {
 
             MenuItem {
                 title: "Preview current pack";
-                activated => { root.preview(); }
+                activated => { root.preview(PreviewKey.tap); }
             }
         }
 
@@ -328,8 +334,7 @@ export component AppWindow inherits Window {
 
 
     pure function pack-color(id: string) -> color {
-        return id == "cherry-blue" ? #83bbff : id == "classic-office" ? #ffba69 :
-            id == "orange" ? #ff8451 : id == "tactile" ? #b9a1ff : #78debc;
+        return id == "orange" ? #ff8451 : #78debc;
     }
     private property <bool> has-pack: root.packs.length > 0;
     private property <bool> live: root.sound-enabled && !root.muted;
@@ -472,7 +477,7 @@ export component AppWindow inherits Window {
                     height: 40px;
                     background: self.down ? root.accent.darker(10%) : self.hovered ? root.accent.brighter(12%) : root.accent;
                     opacity: self.enabled ? 1 : 0.45;
-                    activate => { root.preview(); }
+                    activate => { root.preview(PreviewKey.tap); }
                     HorizontalLayout {
                         padding-left: 18px;
                         spacing: 9px;
@@ -499,7 +504,7 @@ export component AppWindow inherits Window {
                 vertical-stretch: 1;
                 accent: root.accent;
                 enabled: root.connected && root.has-pack;
-                preview => { root.preview(); }
+                preview(key) => { root.preview(key); }
             }
             Text {
                 text: root.has-pack ? root.pack.description : "Open the packs folder, add a pack with a pack.toml file, then reload.";
