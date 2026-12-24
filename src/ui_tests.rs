@@ -3,19 +3,36 @@ use slint::platform::{
     software_renderer::{MinimalSoftwareWindow, RepaintBufferType},
     Platform, WindowAdapter,
 };
+use std::{cell::Cell, time::Duration};
 
-struct Headless(Rc<MinimalSoftwareWindow>);
+struct Headless {
+    screen: Rc<MinimalSoftwareWindow>,
+    clock: Rc<Cell<Duration>>,
+}
 
 impl Platform for Headless {
     fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
-        Ok(self.0.clone())
+        Ok(self.screen.clone())
+    }
+
+    fn duration_since_start(&self) -> Duration {
+        self.clock.get()
     }
 }
 
 #[test]
 fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     let screen = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(Headless(screen.clone()))).unwrap();
+    let clock = Rc::new(Cell::new(Duration::ZERO));
+    slint::platform::set_platform(Box::new(Headless {
+        screen: screen.clone(),
+        clock: clock.clone(),
+    }))
+    .unwrap();
+    let advance = |ms| {
+        clock.set(clock.get() + Duration::from_millis(ms));
+        slint::platform::update_timers_and_animations();
+    };
     let window = AppWindow::new().unwrap();
     window.set_keys(ModelRc::new(VecModel::from(keyboard::layout())));
     let mut config = config::Config::default();
@@ -72,6 +89,33 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         screen.dispatch_event(WindowEvent::PointerPressed { position, button });
         screen.dispatch_event(WindowEvent::PointerReleased { position, button });
     };
+    // Sample the A key away from its legend. A quick tap should show intermediate
+    // frames in both directions, independent of how fast this machine renders.
+    render(800, 640);
+    let key_red = |ms| {
+        advance(ms);
+        let frame = window.window().take_snapshot().unwrap();
+        frame.as_slice()[313 * frame.width() as usize + 100].r
+    };
+    let rest = key_red(220);
+    screen.dispatch_event(slint::platform::WindowEvent::PointerMoved {
+        position: slint::LogicalPosition::new(100., 313.),
+    });
+    assert_eq!(key_red(0), rest);
+    let entering = key_red(85);
+    let hovered = key_red(150);
+    assert!(rest < entering && entering < hovered);
+    click(100., 313.);
+    assert_eq!(key_red(0), hovered);
+    let pressing = key_red(30);
+    let pressed = key_red(55);
+    assert!(hovered < pressing && pressing < pressed);
+    key_red(15);
+    let returning = key_red(80);
+    assert!(hovered < returning && returning < pressed);
+    assert_eq!(key_red(155), hovered);
+    render(910, 758);
+
     // Only a control with its own preview should suppress a normal left click.
     let hover = Rc::new(std::cell::Cell::new(false));
     let observed = hover.clone();
@@ -298,8 +342,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     foreground::deliver(65, false);
     assert!(played() && held());
     assert!(!played());
-    std::thread::sleep(std::time::Duration::from_millis(90));
-    slint::platform::update_timers_and_animations();
+    advance(90);
     assert!(!held());
 
     set_pack_model(&window, &[]);

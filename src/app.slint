@@ -49,7 +49,11 @@ component Control inherits Rectangle {
     border-color: root.focused ? #fff : transparent;
     border-radius: 11px;
     background: root.down ? #343434 : root.hovered ? Theme.edge : transparent;
-    animate background { duration: 100ms; }
+    animate background {
+        delay: root.hovered && !root.down ? Theme.hover-delay : 0ms;
+        duration: root.down ? 60ms : Theme.hover-time;
+        easing: ease-out;
+    }
 
     focus := FocusScope {
         enabled: root.enabled;
@@ -77,7 +81,9 @@ component SwitchRow inherits Control {
     accessible-role: switch;
     accessible-checked: root.checked;
     HorizontalLayout {
-        spacing: 12px;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
         Text {
             text: root.label;
             color: Theme.text;
@@ -91,7 +97,8 @@ component SwitchRow inherits Control {
             cross-axis-self-alignment: center;
             height: 22px;
             border-radius: 11px;
-            background: root.checked ? Theme.orange : #505050;
+            background: root.checked ? (root.hovered ? Theme.orange.brighter(12%) : Theme.orange)
+                : root.hovered ? #707070 : #505050;
             animate background { duration: 120ms; }
             Rectangle {
                 x: root.checked ? 19px : 3px;
@@ -519,6 +526,11 @@ component MousePad inherits Rectangle {
                 border-top-left-radius: i == 0 ? 50px : 3px;
                 border-top-right-radius: i == 1 ? 50px : 3px;
                 background: pad.pressed ? Theme.orange.darker(20%) : pad.has-hover ? Theme.orange : #383838;
+                animate background {
+                    delay: pad.has-hover && !pad.pressed ? Theme.hover-delay : 0ms;
+                    duration: pad.pressed ? 60ms : Theme.hover-time;
+                    easing: ease-out;
+                }
                 accessible-role: button;
                 accessible-label: i == 0 ? "Left click" : "Right click";
                 accessible-action-default => { root.preview(i,false); }
@@ -546,7 +558,13 @@ component MousePad inherits Rectangle {
                 width: 22px; height: 38px;
                 border-width: 3px; border-radius: 11px;
                 border-color: #090909;
-                background: wheel.pressed ? Theme.orange.darker(20%) : Theme.orange;
+                background: wheel.pressed ? Theme.orange.darker(20%)
+                    : wheel.has-hover ? Theme.orange.brighter(22%) : Theme.orange;
+                animate background {
+                    delay: wheel.has-hover && !wheel.pressed ? Theme.hover-delay : 0ms;
+                    duration: wheel.pressed ? 60ms : Theme.hover-time;
+                    easing: ease-out;
+                }
                 for n in 4: Rectangle {
                     y: 10px + n * 6px;
                     width: 10px; height: 2px;
@@ -684,7 +702,7 @@ export component AppWindow inherits Window {
             Rectangle {
                 height: root.compact ? 44px : 54px;
                 HorizontalLayout {
-                    spacing: 10px;
+                    spacing: 8px;
                     Penguin { width: 38px; height: 38px; cross-axis-self-alignment: center; }
                     Text {
                         text: "Ticky";
@@ -696,7 +714,7 @@ export component AppWindow inherits Window {
                         horizontal-stretch: 1;
                     }
                     SwitchRow {
-                        width: 124px;
+                        width: 138px;
                         label: root.live ? "Sounds on" : "Sounds off";
                         checked: root.live;
                         cross-axis-self-alignment: center;
@@ -707,7 +725,7 @@ export component AppWindow inherits Window {
                         }
                     }
                     Control {
-                        width: 32px;
+                        width: 36px;
                         height: 36px;
                         cross-axis-self-alignment: center;
                         label: "Open Ticky on GitHub";
@@ -717,10 +735,11 @@ export component AppWindow inherits Window {
                             height: 22px;
                             source: @image-url("../assets/logo/mark-github-24.svg");
                             colorize: parent.hovered ? Theme.orange : Theme.text;
+                            animate colorize { duration: Theme.hover-time; easing: ease-out; }
                         }
                     }
                     Control {
-                        width: 32px;
+                        width: 36px;
                         height: 36px;
                         cross-axis-self-alignment: center;
                         label: "More options";
@@ -729,7 +748,8 @@ export component AppWindow inherits Window {
                             width: 3px; height: 3px;
                             border-radius: 1.5px;
                             y: 10px + 7px * n;
-                            background: Theme.text;
+                            background: parent.hovered ? Theme.orange : Theme.text;
+                            animate background { duration: Theme.hover-time; easing: ease-out; }
                         }
                         more := ContextMenuArea {
                             Menu {
@@ -746,7 +766,7 @@ export component AppWindow inherits Window {
                     }
                 }
                 HorizontalLayout {
-                    width: 312px;
+                    width: clamp(240px, root.width - 520px, 312px);
                     height: 44px;
                     spacing: 4px;
                     for title[i] in ["Sounds", "Tuning", "Settings"]: Control {
@@ -756,7 +776,8 @@ export component AppWindow inherits Window {
                         activate => { root.page = i; }
                         Text {
                             text: title;
-                            color: i == root.page ? Theme.text : #aaa;
+                            color: i == root.page || parent.hovered ? Theme.text : #aaa;
+                            animate color { duration: Theme.hover-time; easing: ease-out; }
                             font-size: 15px;
                             font-weight: i == root.page ? 750 : 600;
                             horizontal-alignment: center;
