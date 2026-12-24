@@ -1,5 +1,5 @@
 import "../assets/fonts/Manrope-Variable.ttf";
-import { Palette, ComboBox, ScrollView } from "std-widgets.slint";
+import { Palette, ComboBox, ScrollView, Slider } from "std-widgets.slint";
 
 component Control inherits Rectangle {
     in property <string> label;
@@ -40,6 +40,8 @@ component Control inherits Rectangle {
 component SwitchRow inherits Control {
     in property <bool> checked;
     in property <color> accent;
+    preferred-width: 210px;
+    horizontal-stretch: 1;
     height: 42px;
     accessible-role: switch;
     accessible-checked: root.checked;
@@ -211,6 +213,61 @@ component PackChoice inherits Control {
     }
 }
 
+component Adjustment inherits HorizontalLayout {
+    in property <string> label;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <string> unit: "%";
+    in property <color> accent;
+    in-out property <float> value;
+    callback changed();
+    callback save();
+    height: 40px;
+    spacing: 12px;
+    Text {
+        text: root.label;
+        color: #edeef1;
+        font-size: 14px;
+        font-weight: 600;
+        width: 106px;
+        vertical-alignment: center;
+    }
+    Slider {
+        accessible-label: root.label;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: 1;
+        value <=> root.value;
+        changed(_) => { root.changed(); }
+        released(_) => { root.save(); }
+    }
+    Text {
+        text: round(root.value) + root.unit;
+        width: 62px;
+        font-size: 14px;
+        font-weight: 700;
+        color: root.accent;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+    }
+}
+
+component StylePicker inherits VerticalLayout {
+    in property <string> label;
+    in-out property <int> index;
+    callback save();
+    height: 64px;
+    spacing: 7px;
+    Text { text: root.label; color: #b6b8c0; font-size: 12px; }
+    ComboBox {
+        accessible-label: root.label;
+        height: 36px;
+        model: ["Natural", "Bright", "Deep", "Warm", "Sharp", "Quiet"];
+        current-index <=> root.index;
+        selected(_) => { root.save(); }
+    }
+}
+
 export struct PackInfo {
     id: string,
     name: string,
@@ -224,10 +281,25 @@ export component AppWindow inherits Window {
     title: "Ticky";
     default-font-family: "Manrope";
     preferred-width: 846px;
-    preferred-height: 592px;
+    preferred-height: 650px;
     min-width: 756px;
-    min-height: 580px;
+    min-height: 625px;
     background: #17181b;
+
+    in-out property <int> page;
+    in-out property <bool> keyboard-on: true;
+    in-out property <bool> releases: true;
+    in-out property <bool> mouse-on: true;
+    in-out property <bool> scroll-on: true;
+    in-out property <bool> smoothing: true;
+    in-out property <int> click-style;
+    in-out property <int> scroll-style;
+    in-out property <float> volume: 35;
+    in-out property <float> tone;
+    in-out property <float> pitch;
+    in-out property <float> spread: 45;
+    in-out property <bool> start-minimized;
+    callback adjust();
 
     in property <[PackInfo]> packs;
     in property <string> output-override;
@@ -499,56 +571,213 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            Keyboard {
-                min-height: 180px;
-                vertical-stretch: 1;
-                accent: root.accent;
-                enabled: root.connected && root.has-pack;
-                preview(key) => { root.preview(key); }
-            }
-            Text {
-                text: root.has-pack ? root.pack.description : "Open the packs folder, add a pack with a pack.toml file, then reload.";
-                wrap: word-wrap;
-                height: 44px;
-                font-size: 13px;
-                color: #c0c1c9;
-                overflow: elide;
-            }
-            Rectangle { height: 1px; background: #323338; }
             HorizontalLayout {
-                height: 56px;
-                spacing: 16px;
-                VerticalLayout {
-                    alignment: center;
-                    spacing: 5px;
+                height: 38px;
+                spacing: 6px;
+                for title[i] in ["Keyboard", "Tuning", "Settings"]: Control {
+                    label: title;
                     horizontal-stretch: 1;
-                    Text { text: "Audio output"; font-size: 14px; font-weight: 650; color: #edeef1; }
+                    background: i == root.page ? root.accent.with-alpha(0.12) : self.hovered ? #33343a : #212226;
+                    activate => { root.page = i; }
                     Text {
-                        text: (root.fallback && root.connected ? "Fallback · " : "") + root.output-name;
-                        wrap: word-wrap;
-                        color: root.connected && !root.fallback ? #afb1ba : #ffba69;
-                        font-size: 12px;
-                        overflow: elide;
+                        text: title;
+                        color: i == root.page ? root.accent : #cdced5;
+                        font-size: 13px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
                     }
                 }
-                device := ComboBox {
-                    width: 222px;
-                    height: 38px;
-                    cross-axis-self-alignment: center;
-                    accessible-label: "Audio output";
-                    model: root.output-devices;
-                    current-index <=> root.output-device-index;
-                    selected(name) => { root.select-output(device.current-index, name); }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                min-height: 300px;
+                if root.page == 0: VerticalLayout {
+                    spacing: 10px;
+                    Keyboard {
+                        min-height: 180px;
+                        vertical-stretch: 1;
+                        accent: root.accent;
+                        enabled: root.connected && root.has-pack;
+                        preview(key) => { root.preview(key); }
+                    }
+                    Text {
+                        text: root.has-pack ? root.pack.description : "Open the packs folder, add a pack with a pack.toml file, then reload.";
+                        wrap: word-wrap;
+                        height: 36px;
+                        font-size: 13px;
+                        color: #c0c1c9;
+                        overflow: elide;
+                    }
+                    Rectangle { height: 1px; background: #323338; }
+                    HorizontalLayout {
+                        height: 56px;
+                        spacing: 16px;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 5px;
+                            horizontal-stretch: 1;
+                            Text { text: "Audio output"; font-size: 14px; font-weight: 650; color: #edeef1; }
+                            Text {
+                                text: (root.fallback && root.connected ? "Fallback · " : "") + root.output-name;
+                                wrap: word-wrap;
+                                color: root.connected && !root.fallback ? #afb1ba : #ffba69;
+                                font-size: 12px;
+                                overflow: elide;
+                            }
+                        }
+                        device := ComboBox {
+                            width: 222px;
+                            height: 38px;
+                            cross-axis-self-alignment: center;
+                            accessible-label: "Audio output";
+                            model: root.output-devices;
+                            current-index <=> root.output-device-index;
+                            selected(name) => { root.select-output(device.current-index, name); }
+                        }
+                    }
+                }
+                if root.page == 1: VerticalLayout {
+                    spacing: 10px;
+                    alignment: center;
+                    HorizontalLayout {
+                        height: 38px;
+                        Text {
+                            text: "Saved with " + root.pack.name;
+                            color: #b6b8c0;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        Control {
+                            width: 102px;
+                            label: "Reset tuning";
+                            activate => {
+                                root.tone = 0; root.pitch = 0;
+                                root.spread = 45; root.smoothing = true;
+                                root.apply();
+                            }
+                            Text {
+                                text: "Reset tuning";
+                                color: root.accent;
+                                font-weight: 650;
+                                font-size: 13px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    Adjustment {
+                        label: "Tone";
+                        accent: root.accent;
+                        value <=> root.tone;
+                        minimum: -100; unit: "";
+                        changed => { root.adjust(); }
+                        save => { root.apply(); }
+                    }
+                    Adjustment {
+                        label: "Pitch";
+                        accent: root.accent;
+                        value <=> root.pitch;
+                        minimum: -12; maximum: 12; unit: " st";
+                        changed => { root.adjust(); }
+                        save => { root.apply(); }
+                    }
+                    Adjustment {
+                        label: "Stereo width";
+                        accent: root.accent;
+                        value <=> root.spread;
+
+                        changed => { root.adjust(); }
+                        save => { root.apply(); }
+                    }
+                    Rectangle { height: 1px; background: #323338; }
+                    SwitchRow {
+                            label: "Fast typing smoothing";
+                            checked: root.smoothing;
+                            accent: root.accent;
+                            activate => { root.smoothing = !root.smoothing; root.apply(); }
+                        }
+                    Text {
+                        text: "Reduces overlapping taps and skips releases during rapid typing.";
+                        color: #b6b8c0;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+                if root.page == 2: VerticalLayout {
+                    spacing: 16px;
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 28px;
+                        SwitchRow {
+                            label: "Keyboard";
+                            checked: root.keyboard-on;
+                            accent: root.accent;
+                            activate => { root.keyboard-on = !root.keyboard-on; root.apply(); }
+                        }
+                        SwitchRow {
+                            label: "Release sounds";
+                            checked: root.releases;
+                            accent: root.accent;
+                            activate => { root.releases = !root.releases; root.apply(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        SwitchRow {
+                            label: "Mouse buttons";
+                            checked: root.mouse-on;
+                            accent: root.accent;
+                            activate => { root.mouse-on = !root.mouse-on; root.apply(); }
+                        }
+                        SwitchRow {
+                            label: "Scroll ticks";
+                            checked: root.scroll-on;
+                            accent: root.accent;
+                            activate => { root.scroll-on = !root.scroll-on; root.apply(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        StylePicker {
+                            label: "Click style";
+                            index <=> root.click-style;
+                            save => { root.apply(); }
+                        }
+                        StylePicker {
+                            label: "Scroll style";
+                            index <=> root.scroll-style;
+                            save => { root.apply(); }
+                        }
+                    }
+                    Rectangle { height: 1px; background: #323338; }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        SwitchRow {
+                            label: "Start with Windows";
+                            checked: root.autostart-enabled;
+                            accent: root.accent;
+                            activate => { root.autostart-enabled = !root.autostart-enabled; root.apply(); }
+                        }
+                        SwitchRow {
+                            label: "Start minimized";
+                            checked: root.start-minimized;
+                            accent: root.accent;
+                            activate => { root.start-minimized = !root.start-minimized; root.apply(); }
+                        }
+                    }
                 }
             }
-            SwitchRow {
-                label: "Start with Windows";
-                checked: root.autostart-enabled;
+            Rectangle { height: 1px; background: #323338; }
+            Adjustment {
+                label: "Volume";
                 accent: root.accent;
-                activate => {
-                    root.autostart-enabled = !root.autostart-enabled;
-                    root.apply();
-                }
+                value <=> root.volume;
+
+                changed => { root.adjust(); }
+                save => { root.apply(); }
             }
             Rectangle { height: 1px; background: #323338; }
             HorizontalLayout {

@@ -58,6 +58,10 @@ fn main() -> Result<(), slint::PlatformError> {
     if let Some(pack) = loaded.get(active) {
         config.active_pack.clone_from(&pack.manifest.id);
     }
+    show_settings(&window, &config);
+    if config.start_minimized {
+        window.window().set_minimized(true);
+    }
     engine.configure(&config);
     let settings = Rc::new(RefCell::new(config));
     engine.set_pack(loaded.get(active));
@@ -88,6 +92,11 @@ fn main() -> Result<(), slint::PlatformError> {
             };
             window.set_current_pack(index);
             engine.set_pack(Some(pack));
+            {
+                let mut config = settings.borrow_mut();
+                config.active_pack.clone_from(&pack.manifest.id);
+                show_settings(&window, &config);
+            }
             save_config(&window, &packs, &engine, &mut settings.borrow_mut());
         }
     });
@@ -109,6 +118,19 @@ fn main() -> Result<(), slint::PlatformError> {
                 &engine,
                 &mut settings.borrow_mut(),
             );
+        }
+    });
+
+    window.on_adjust({
+        let settings = settings.clone();
+        let weak = weak.clone();
+        let engine = engine.clone();
+        move || {
+            if let Some(window) = weak.upgrade() {
+                let mut config = settings.borrow_mut();
+                read_settings(&window, &mut config);
+                engine.configure(&config);
+            }
         }
     });
 
@@ -183,6 +205,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let mut config = settings.borrow_mut();
             if let Some(pack) = packs.borrow().get(idx) {
                 config.active_pack.clone_from(&pack.manifest.id);
+                show_settings(&window, &config);
                 engine.configure(&config);
             }
             window.set_status(format!("Reloaded {count} sound packs").into());
@@ -297,6 +320,45 @@ fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
     window.set_packs(ModelRc::new(VecModel::from(items)));
 }
 
+fn show_settings(window: &AppWindow, config: &config::Config) {
+    let playback = config.playback;
+    let tuning = config.tuning();
+    window.set_volume(playback.volume * 100.);
+    window.set_keyboard_on(playback.keyboard);
+    window.set_releases(playback.releases);
+    window.set_mouse_on(playback.mouse);
+    window.set_scroll_on(playback.scroll);
+    window.set_click_style(playback.click_style as i32);
+    window.set_scroll_style(playback.scroll_style as i32);
+    window.set_start_minimized(config.start_minimized);
+    window.set_tone(tuning.tone);
+    window.set_pitch(tuning.pitch);
+    window.set_spread(tuning.width * 100.);
+    window.set_smoothing(tuning.smoothing);
+}
+
+fn read_settings(window: &AppWindow, config: &mut config::Config) {
+    config.playback = config::Playback {
+        volume: window.get_volume() / 100.,
+        keyboard: window.get_keyboard_on(),
+        releases: window.get_releases(),
+        mouse: window.get_mouse_on(),
+        scroll: window.get_scroll_on(),
+        click_style: window.get_click_style().clamp(0, 5) as usize,
+        scroll_style: window.get_scroll_style().clamp(0, 5) as usize,
+    };
+    config.start_minimized = window.get_start_minimized();
+    config.profiles.insert(
+        config.active_pack.clone(),
+        config::Tuning {
+            tone: window.get_tone(),
+            pitch: window.get_pitch(),
+            width: window.get_spread() / 100.,
+            smoothing: window.get_smoothing(),
+        },
+    );
+}
+
 fn save_config(
     window: &AppWindow,
     packs: &[packs::Pack],
@@ -306,6 +368,7 @@ fn save_config(
     if let Some(pack) = packs.get(window.get_current_pack() as usize) {
         config.active_pack.clone_from(&pack.manifest.id);
     }
+    read_settings(window, config);
     config.sound_enabled = window.get_sound_enabled();
     config.muted = window.get_muted();
     let selected = window.get_output_override();

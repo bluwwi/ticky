@@ -59,6 +59,7 @@ pub struct Config {
     // Only a deliberate selection in the new UI should pin an endpoint.
     pub output_override: Option<String>,
     pub autostart: Option<bool>,
+    pub start_minimized: bool,
     pub playback: Playback,
     pub profiles: BTreeMap<String, Tuning>,
 }
@@ -71,6 +72,7 @@ impl Default for Config {
             muted: false,
             output_override: None,
             autostart: None,
+            start_minimized: false,
             playback: Playback::default(),
             profiles: BTreeMap::new(),
         }

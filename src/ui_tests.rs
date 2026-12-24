@@ -45,7 +45,11 @@ fn output_display_tracks_mode_and_actual_device() {
         let shot = window.window().take_snapshot().unwrap();
         assert_eq!((shot.width(), shot.height()), (w, h));
     };
-    render(846, 592);
+    render(846, 650);
+    for page in [1, 2, 0] {
+        window.set_page(page);
+        render(846, 650);
+    }
     let click = |x, y| {
         use slint::platform::{PointerEventButton, WindowEvent};
         let position = slint::LogicalPosition::new(x, y);
@@ -57,10 +61,10 @@ fn output_display_tracks_mode_and_actual_device() {
     let previews = Rc::new(RefCell::new(Vec::new()));
     let events = previews.clone();
     window.on_preview(move |key| events.borrow_mut().push(key));
-    click(540., 290.);
+    click(540., 338.);
     click(755., 98.);
-    click(720., 220.);
-    click(738., 180.);
+    click(720., 270.);
+    click(738., 231.);
     assert_eq!(
         *previews.borrow(),
         [
@@ -70,17 +74,36 @@ fn output_display_tracks_mode_and_actual_device() {
             PreviewKey::Backspace,
         ]
     );
-    click(190., 555.);
+    click(190., 612.);
     assert!(window.get_muted());
-    click(190., 555.);
+    click(190., 612.);
     assert!(!window.get_muted());
+    click(705., 160.);
+    assert_eq!(window.get_page(), 2);
+    click(330., 306.);
+    assert!(!window.get_mouse_on());
+    assert!(window.get_scroll_on());
+    click(540., 160.);
+    assert_eq!(window.get_page(), 1);
+    let mut config = config::Config::default();
+    window.set_pitch(3.);
+    window.set_volume(64.);
+    read_settings(&window, &mut config);
+    config.active_pack = "velvet".into();
+    show_settings(&window, &config);
+    assert_eq!(window.get_pitch(), 0.);
+    assert_eq!(window.get_volume(), 64.);
+    config.active_pack = "orange".into();
+    show_settings(&window, &config);
+    assert_eq!(window.get_pitch(), 3.);
+    window.set_page(0);
     window.set_output_override("Headphones (USB Audio)".into());
     state.selected = Some("Headphones (USB Audio)".into());
     state.fallback = true;
     show_output(&window, state.clone());
     assert_eq!(window.get_output_device_index(), 1);
     assert!(window.get_fallback());
-    render(756, 580);
+    render(756, 625);
     state.active = None;
     show_output(&window, state.clone());
     assert!(!window.get_connected());
