@@ -1,13 +1,16 @@
 # Ticky sound packs
 
-Orange is the default. Choose a board in the sidebar and click keys to try it. The Preview button plays A. The global switch pauses live input sounds. The on-screen keyboard remains available for auditioning samples.
+Choose a sound from either the **Keyboard** or **Mouse** dropdown. Each list shows all 73 sounds. Click the device label above a list to switch the preview and tuning controls while keeping its current sound. Both devices start on Orange.
+
+Each device can use any of the 73 sounds in the shared library. Orange includes dedicated keyboard and mouse recordings. The 12 imported keyboard profiles use different keys for mouse buttons and wheel directions. The other 60 choices are short clips from [Kenney’s Interface Sounds](https://kenney.nl/assets/interface-sounds). See the [effect credits](assets/packs/effects/CREDITS.md).
 
 ## Controls
 
-- **Keyboard** shows the active output. Automatic follows the Windows default. A pinned device can fall back to the default until it reconnects.
-- **Tuning** saves tone, pitch in semitones, stereo width and fast typing smoothing per board. Reset tuning affects the selected board only. At zero width the left and right channels have equal gain.
-- **Settings** controls keyboard sounds, releases, mouse buttons and scroll ticks separately. Releases apply to both keys and buttons. Click and scroll styles independently adjust existing Orange samples. Start minimized opens the app minimized on the Windows taskbar.
-- **Volume** is shared across boards and starts at 35%. Settings are stored in `%APPDATA%\Ticky\config.toml`.
+- **Preview** plays the A key or a left click for the selected device. Click any of the 104 keys, including Home, PgUp, PgDn and the numeric keypad, or use the on-screen mouse to try other inputs. The Sounds switch pauses live input while leaving previews available.
+- **Audio output** routes both devices to the same endpoint. Automatic follows the Windows default. A pinned device can fall back to the default until it reconnects.
+- **Tuning** saves tone, pitch and stereo width separately for each sound on each device. Reset tuning affects only that combination. Fast typing smoothing applies to the keyboard.
+- **Settings** controls keyboard sounds, mouse buttons and scroll ticks separately. Release sounds apply to keys and buttons. Click and scroll styles modify the selected mouse sound. Start minimized opens the app minimized on the Windows taskbar.
+- **Volume** ranges from 0% to 200% independently for each device. New installs start at 35%. Upgrades copy the old shared level to both devices. Above 100%, louder samples may distort. Settings are stored in `%APPDATA%\Ticky\config.toml`.
 
 ## Imported keyboard profiles
 
@@ -30,6 +33,6 @@ Each board contains 104 keys with 12 press and 12 release variations per key. Th
 
 ## Rebuilding the banks
 
-The checked-in banks are ready to use. To rebuild them from the local export, run `python tools/import_packs.py "path/to/export"` from the repository root. The importer reads `Index.csv`, `working.md` and `Thockly - All Variations.zip`. Use `--output` to write to a different folder. Each `keys.tkb` stores the unmodified 44.1 kHz mono float sample data alongside key IDs, horizontal positions and frame counts. Ticky reads only the selected bank into memory.
+The checked-in banks are ready to use. To rebuild them from the local export, run `python tools/import_packs.py "path/to/export"` from the repository root. The importer reads `Index.csv`, `working.md` and `Thockly - All Variations.zip`. Use `--output` to write to a different folder. Each `keys.tkb` stores the unmodified 44.1 kHz mono float sample data alongside key IDs, horizontal positions and frame counts. Ticky retains the selected keyboard bank and the samples needed for the selected mouse sound.
 
-The source export identifies Thockly 1.0.12 and contains no mouse or scroll recordings. Orange provides those samples. Orange's manifest says personal use only. The supplied export does not include redistribution permission. Check rights before publishing the audio or an installer containing it.
+The source export identifies Thockly 1.0.12 and contains no mouse or scroll recordings. Orange's manifest says personal use only. The supplied export does not include redistribution permission. Check rights before publishing the audio or an installer containing it.
