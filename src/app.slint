@@ -450,7 +450,7 @@ component SoundSelect inherits VerticalLayout {
     in property <bool> active;
     in property <[string]> names;
     in-out property <int> index;
-    private property <string> device: root.mouse ? "Mouse" : "Keyboard";
+    private property <string> device: root.mouse ? "Mouse & trackpad" : "Keyboard";
     callback activate();
     callback pick(int);
     spacing: 4px;
@@ -494,6 +494,78 @@ component SoundSelect inherits VerticalLayout {
     }
 }
 
+component Trackpad inherits Rectangle {
+    in property <bool> enabled;
+    callback preview(int, bool);
+
+    width: 252px;
+    height: 178px;
+    border-radius: 16px;
+    border-width: 2px;
+    border-color: #434343;
+    background: @linear-gradient(155deg, #303030, #1b1b1b);
+    drop-shadow-blur: 12px;
+    drop-shadow-color: #0008;
+    drop-shadow-offset-y: 5px;
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 4px;
+            for title[i] in ["Tap", "Two-finger tap"]: Control {
+                label: title;
+                enabled: root.enabled;
+                preview-id: 310 + i;
+                width: 116px;
+                background: self.down ? #64321e : self.hovered ? #ffffff10 : transparent;
+                activate => { root.preview(i, false); root.preview(i, true); }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 12px;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 5px;
+                        for finger in (i + 1): Rectangle {
+                            width: 15px; height: 22px;
+                            border-radius: 8px;
+                            background: Theme.orange;
+                        }
+                    }
+                    Text {
+                        text: title;
+                        font-size: 13px;
+                        font-weight: 650;
+                        color: Theme.text;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: #ffffff25; }
+        HorizontalLayout {
+            height: 40px;
+            spacing: 4px;
+            for direction[i] in ["up", "down", "left", "right"]: Control {
+                label: "Scroll " + direction;
+                enabled: root.enabled;
+                preview-id: 312 + i;
+                horizontal-stretch: 1;
+                activate => { root.preview(5 + i, false); }
+                Path {
+                    width: 18px; height: 18px;
+                    viewbox-width: 24; viewbox-height: 24;
+                    stroke: parent.hovered ? Theme.orange : Theme.secondary;
+                    stroke-width: 2px;
+                    stroke-line-cap: round;
+                    stroke-line-join: round;
+                    commands: ["M12 20V4 M5 11L12 4L19 11", "M12 4V20 M5 13L12 20L19 13",
+                        "M20 12H4 M11 5L4 12L11 19", "M4 12H20 M13 5L20 12L13 19"][i];
+                }
+            }
+        }
+    }
+}
+
 component MousePad inherits Rectangle {
     in property <bool> enabled;
     callback preview(int, bool);
@@ -502,7 +574,7 @@ component MousePad inherits Rectangle {
     background: #0e0e0e;
     HorizontalLayout {
         alignment: center;
-        spacing: 56px;
+        spacing: 32px;
         Rectangle {
             width: 126px;
             height: 162px;
@@ -578,8 +650,13 @@ component MousePad inherits Rectangle {
                 }
             }
         }
+        Trackpad {
+            cross-axis-self-alignment: center;
+            enabled: root.enabled;
+            preview(button, up) => { root.preview(button, up); }
+        }
         VerticalLayout {
-            width: 220px;
+            width: 158px;
             alignment: center;
             spacing: 9px;
             for title[i] in ["Middle click", "Back", "Forward", "Scroll up", "Scroll down"]: Control {
@@ -860,7 +937,7 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         height: 38px;
                         Text {
-                            text: root.pack-name + (root.editing-mouse ? "  ·  Mouse" : "  ·  Keyboard");
+                            text: root.pack-name + (root.editing-mouse ? "  ·  Mouse & trackpad" : "  ·  Keyboard");
                             color: Theme.text;
                             font-size: 18px;
                             font-weight: 700;
@@ -976,7 +1053,7 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         spacing: 28px;
                         SwitchRow {
-                            label: "Mouse buttons";
+                            label: "Mouse clicks & trackpad taps";
                             checked: root.mouse-on;
                             activate => { root.mouse-on = !root.mouse-on; root.apply(); }
                         }
@@ -1016,7 +1093,7 @@ export component AppWindow inherits Window {
                 }
             }
             Adjustment {
-                label: root.editing-mouse ? "Mouse volume" : "Keyboard volume";
+                label: root.editing-mouse ? "Pointer volume" : "Keyboard volume";
                 volume: true;
                 symbol: root.volume <= 0 ? "M3 9 H7 L12 5 V19 L7 15 H3 Z M16 10 L21 15 M21 10 L16 15"
                     : root.volume <= 65 ? "M3 9 H7 L12 5 V19 L7 15 H3 Z M16 9 Q19 12 16 15"

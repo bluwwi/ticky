@@ -246,11 +246,29 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     read_settings(&window, &mut config);
     render(910, 758);
     shortcut("p");
-    click(280., 385.);
-    click(545., 468.);
+    click(185., 385.);
+    click(675., 468.);
+    click(380., 390.);
+    click(493., 390.);
+    for x in [350., 410., 470., 530.] {
+        click(x, 483.);
+    }
     assert_eq!(
         *pointer.borrow(),
-        [(0, false), (0, false), (0, true), (5, false)]
+        [
+            (0, false),
+            (0, false),
+            (0, true),
+            (5, false),
+            (0, false),
+            (0, true),
+            (1, false),
+            (1, true),
+            (5, false),
+            (6, false),
+            (7, false),
+            (8, false)
+        ]
     );
     assert_eq!(*previews.borrow(), expected);
     render(800, 710);
