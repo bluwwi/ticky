@@ -650,6 +650,8 @@ mod tests {
         let packs = crate::packs::load_packs();
         let mut names = HashSet::new();
         let mut ids = HashSet::new();
+        let mut keys = HashSet::new();
+        let mut mouse = HashSet::new();
         for pack in &packs {
             if pack.manifest.bank.is_none()
                 && pack.manifest.id != crate::packs::DEFAULT_PACK
@@ -672,7 +674,12 @@ mod tests {
                     assert!(!pointer.choose(button, true).is_empty());
                 }
             }
+            let fingerprint =
+                |clip: &Clip| clip.samples.iter().map(|s| s.to_bits()).collect::<Vec<_>>();
+            keys.insert(fingerprint(&samples.key_samples(65, false).0[0]));
+            mouse.insert(fingerprint(&pointer.choose(0, false)[0]));
         }
-        assert!(names.len() >= 73);
+        assert!(keys.len() >= 73);
+        assert!(mouse.len() >= 73);
     }
 }
