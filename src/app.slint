@@ -276,32 +276,44 @@ component Adjustment inherits HorizontalLayout {
         vertical-alignment: center;
     }
     track := Rectangle {
+        height: root.volume ? 42px : root.height;
+        cross-axis-self-alignment: center;
         horizontal-stretch: 1;
         min-width: 110px;
         property <float> level: clamp((root.value - root.minimum) / (root.maximum - root.minimum), 0, 1);
         animate level { duration: 80ms; easing: ease-out; }
         border-radius: self.height / 2;
-        background: #262626;
-        // The native input handles dragging, keyboard steps and assistive technology.
-        slider := Slider {
-            width: 100%;
-            height: 100%;
-            opacity: 0;
-            accessible-label: root.label;
-            minimum: root.minimum;
-            maximum: root.maximum;
-            step: 1;
-            value <=> root.value;
-            changed(_) => { root.changed(); }
-            released(_) => { root.save(); }
+        background: hover.has-hover ? #393939 : #262626;
+        animate background {
+            delay: hover.has-hover ? Theme.hover-delay : 0ms;
+            duration: Theme.hover-time;
+            easing: ease-out;
+        }
+        // Keep the full hit area even when the visible volume track is slimmer.
+        hover := TouchArea {
+            height: root.height;
+            mouse-cursor: pointer;
+            slider := Slider {
+                width: 100%;
+                height: 100%;
+                opacity: 0;
+                accessible-label: root.label;
+                minimum: root.minimum;
+                maximum: root.maximum;
+                step: 1;
+                value <=> root.value;
+                changed(_) => { root.changed(); }
+                released(_) => { root.save(); }
+            }
         }
         // A capsule at either end keeps the fill rounded, including at low levels.
         Rectangle {
             x: 0;
             width: parent.height + (parent.width - parent.height) * track.level;
             border-radius: parent.height / 2;
-            background: root.value <= root.minimum ? transparent : Theme.orange;
-            animate background { duration: 90ms; }
+            background: root.value <= root.minimum ? transparent
+                : hover.has-hover ? Theme.orange.brighter(12%) : Theme.orange;
+            animate background { duration: Theme.hover-time; easing: ease-out; }
             if self.width > self.height + 10px && track.level < 1: Rectangle {
                 x: clamp((track.width - 20px) * track.level + 9px, 43px, parent.width - 14px);
                 width: 3px;
@@ -311,7 +323,7 @@ component Adjustment inherits HorizontalLayout {
             }
         }
         Path {
-            x: 16px;
+            x: root.volume ? 10px : 16px;
             width: 22px; height: 22px;
             viewbox-width: 24; viewbox-height: 24;
             stroke: root.value <= root.minimum ? Theme.text : #15100e;
