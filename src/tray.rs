@@ -169,6 +169,7 @@ fn restore(window: AppWindow) {
     if !window.window().is_visible() && window.show().is_err() {
         return;
     }
+    crate::foreground::attach(&window);
     window.window().set_minimized(false);
     let handle = window.window().window_handle();
     if let Ok(raw) = handle.window_handle() {

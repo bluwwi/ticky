@@ -4,6 +4,7 @@ mod audio;
 mod autostart;
 mod bank;
 mod config;
+mod foreground;
 mod hooks;
 mod keyboard;
 mod notifications;
@@ -62,18 +63,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let audio = audio::AudioHandle::spawn(config.output_override.clone(), move |state| {
         let _ = weak.upgrade_in_event_loop(move |window| show_output(&window, state));
     });
-    let weak = window.as_weak();
-    let engine = Arc::new(hooks::Engine::new(audio, move |code, down| {
-        let _ = weak.upgrade_in_event_loop(move |window| {
-            let keys = window.get_keys();
-            if let Some((index, mut key)) =
-                keys.iter().enumerate().find(|(_, k)| k.code == code as i32)
-            {
-                key.held = down;
-                keys.set_row_data(index, key);
-            }
-        });
-    }));
+    let engine = Arc::new(hooks::Engine::new(audio));
+    bind_keyboard(&window, engine.clone());
     window.global::<PreviewArea>().on_hover({
         let engine = engine.clone();
         move |id, inside| engine.preview_hover(id, inside)
@@ -311,10 +302,48 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     window.show()?;
+    foreground::attach(&window);
     let result = slint::run_event_loop_until_quit();
     engine.shutdown_audio();
     result?;
     Ok(())
+}
+
+fn bind_keyboard(window: &AppWindow, engine: Arc<hooks::Engine>) {
+    let keys = window.get_keys();
+    let indices: std::collections::HashMap<_, _> = keys
+        .iter()
+        .enumerate()
+        .map(|(index, key)| (key.code as u32, index))
+        .collect();
+    let releases: Vec<_> = (0..keys.row_count())
+        .map(|_| slint::Timer::default())
+        .collect();
+    foreground::listen(move |code, down| {
+        engine.on_key(code, down);
+        let Some(&index) = indices.get(&code) else {
+            return;
+        };
+        let timer = &releases[index];
+        timer.stop();
+        let keys = keys.clone();
+        let set_pressed = move || {
+            if let Some(mut key) = keys.row_data(index) {
+                key.held = down;
+                keys.set_row_data(index, key);
+            }
+        };
+        if down {
+            set_pressed();
+        } else {
+            // Let fast taps render for at least one frame. Never delay the sound.
+            timer.start(
+                slint::TimerMode::SingleShot,
+                std::time::Duration::from_millis(65),
+                set_pressed,
+            );
+        }
+    });
 }
 
 fn initial_status(pack_count: usize) -> String {

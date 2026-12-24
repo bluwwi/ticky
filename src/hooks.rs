@@ -177,7 +177,6 @@ fn load_sample(dir: &Path, relative: &str) -> Option<Clip> {
 #[derive(Default)]
 struct Typing {
     held: HashSet<u32>,
-    lit: HashSet<u32>,
     last: HashMap<(u32, bool), Instant>,
     recent: VecDeque<Instant>,
 }
@@ -324,14 +323,10 @@ pub struct Engine {
     pointer_cursor: AtomicUsize,
     audio: AudioHandle,
     preview_clicks: PreviewClicks,
-    animate_key: Box<dyn Fn(u32, bool) + Send + Sync>,
 }
 
 impl Engine {
-    pub fn new(
-        audio: AudioHandle,
-        animate_key: impl Fn(u32, bool) + Send + Sync + 'static,
-    ) -> Self {
+    pub fn new(audio: AudioHandle) -> Self {
         Self {
             enabled: AtomicBool::new(true),
             settings: RwLock::default(),
@@ -344,7 +339,6 @@ impl Engine {
             pointer_cursor: AtomicUsize::new(0),
             audio,
             preview_clicks: PreviewClicks::default(),
-            animate_key: Box::new(animate_key),
         }
     }
 
@@ -379,11 +373,7 @@ impl Engine {
     pub fn set_pack(&self, pack: Option<&Pack>) {
         let samples = pack.map(SampleSet::from_pack).unwrap_or_default();
         *self.samples.write().unwrap() = samples;
-        let mut typing = self.typing.lock().unwrap();
-        for key in typing.lit.drain() {
-            (self.animate_key)(key, false);
-        }
-        *typing = Typing::default();
+        *self.typing.lock().unwrap() = Typing::default();
     }
 
     pub fn set_mouse_pack(&self, pack: Option<&Pack>) {
@@ -425,20 +415,11 @@ impl Engine {
         }
     }
 
-    fn on_key(&self, vk: u32, down: bool, focused: bool) {
+    pub fn on_key(&self, vk: u32, down: bool) {
         let (playback, tuning) = *self.settings.read().unwrap();
         let mut typing = self.typing.lock().unwrap();
         if !typing.transition(vk, down) {
             return;
-        }
-        // Only animate typing in Ticky. Playback remains global in every window.
-        let animate = if down {
-            focused && typing.lit.insert(vk)
-        } else {
-            typing.lit.remove(&vk)
-        };
-        if animate {
-            (self.animate_key)(vk, down);
         }
         if !self.is_active() || !playback.keyboard || (!down && !playback.releases) {
             return;
@@ -617,18 +598,17 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
             let down = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
             let up = message == WM_KEYUP || message == WM_SYSKEYUP;
 
-            if down || up {
+            // Route each event once. Never wait on Slint inside the low-level hook.
+            if (down || up)
+                && !crate::foreground::handles(unsafe { GetForegroundWindow() }.0 as usize)
+            {
                 if let Some(engine) = ENGINE.get() {
                     let vk = if info.vkCode == 13 && info.flags.0 & LLKHF_EXTENDED.0 != 0 {
                         269 // Separate numpad Enter from main Enter.
                     } else {
                         info.vkCode
                     };
-                    engine.on_key(
-                        vk,
-                        down,
-                        down && belongs_to_ticky(unsafe { GetForegroundWindow() }),
-                    );
+                    engine.on_key(vk, down);
                 }
             }
         }
@@ -662,34 +642,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn live_playback_works_in_both_focus_states_and_respects_mute() {
+    fn live_playback_queues_audio_and_respects_mute() {
         let (audio, played) = AudioHandle::test_output();
-        let animations = Arc::new(Mutex::new(Vec::new()));
-        let received = animations.clone();
-        let engine = Engine::new(audio, move |key, pressed| {
-            received.lock().unwrap().push((key, pressed));
-        });
+        let engine = Engine::new(audio);
         let packs = crate::packs::load_packs();
         engine.set_pack(packs.first());
         engine.set_mouse_pack(packs.first());
         let mut config = Config::default();
         config.playback.releases = false;
         engine.configure(&config);
-        for (key, focused) in [(65, true), (66, false)] {
-            engine.on_key(key, true, focused);
+        for key in [65, 66] {
+            engine.on_key(key, true);
             assert!(played());
-            engine.on_key(key, false, false);
+            engine.on_key(key, false);
             assert!(!played());
             engine.on_mouse(WM_LBUTTONDOWN, 0, 100);
             assert!(played());
         }
-        assert_eq!(*animations.lock().unwrap(), [(65, true), (65, false)]);
         engine.on_mouse(WM_MOUSEWHEEL, 120 << 16, 100);
         assert!(played());
         config.muted = true;
         engine.configure(&config);
         engine.on_mouse(WM_LBUTTONDOWN, 0, 100);
-        engine.on_key(67, true, true);
+        engine.on_key(67, true);
         assert!(!played());
     }
 

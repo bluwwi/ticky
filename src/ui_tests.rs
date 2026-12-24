@@ -279,6 +279,27 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     state.active = Some("Headphones (USB Audio)".into());
     show_output(&window, state);
     assert!(!window.get_connected(), "stale response must be ignored");
+    // A fast tap must enqueue both sounds and stay visible for at least one frame.
+    let (audio, played) = audio::AudioHandle::test_output();
+    let engine = Arc::new(hooks::Engine::new(audio));
+    engine.set_pack(packs.first());
+    engine.configure(&config::Config::default());
+    bind_keyboard(&window, engine);
+    let held = || {
+        window
+            .get_keys()
+            .iter()
+            .any(|key| key.code == 65 && key.held)
+    };
+    foreground::deliver(65, true);
+    assert!(played() && held());
+    foreground::deliver(65, false);
+    assert!(played() && held());
+    assert!(!played());
+    std::thread::sleep(std::time::Duration::from_millis(90));
+    slint::platform::update_timers_and_animations();
+    assert!(!held());
+
     set_pack_model(&window, &[]);
     window.set_current_pack(0);
     window.set_status("No packs loaded".into());
