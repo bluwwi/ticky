@@ -8,8 +8,8 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_BACK, VK_RETURN};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, TranslateMessage,
-    UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLMHF_INJECTED,
-    MSLLHOOKSTRUCT, MSG, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN,
+    UnhookWindowsHookEx, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_INJECTED, LLMHF_INJECTED, MSG,
+    MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN,
     WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_SYSKEYUP,
     WM_XBUTTONDOWN, XBUTTON1,
 };
@@ -98,7 +98,7 @@ pub struct Engine {
     cursor: AtomicUsize,
     pressed: Mutex<HashSet<u32>>,
     samples: RwLock<SampleSet>,
-    audio: RwLock<AudioHandle>,
+    audio: AudioHandle,
 }
 
 impl Engine {
@@ -109,16 +109,16 @@ impl Engine {
             cursor: AtomicUsize::new(0),
             pressed: Mutex::new(HashSet::new()),
             samples: RwLock::new(SampleSet::default()),
-            audio: RwLock::new(audio),
+            audio,
         }
     }
 
-    pub fn set_audio(&self, audio: AudioHandle) {
-        *self.audio.write().unwrap() = audio;
+    pub fn select_output(&self, name: Option<String>) {
+        self.audio.select(name);
     }
 
     pub fn shutdown_audio(&self) {
-        self.audio.read().unwrap().shutdown();
+        self.audio.shutdown();
     }
 
     pub fn set_flags(&self, enabled: bool, muted: bool) {
@@ -126,8 +126,8 @@ impl Engine {
         self.muted.store(muted, Ordering::Relaxed);
     }
 
-    pub fn set_pack(&self, pack: &Pack) -> usize {
-        let samples = SampleSet::from_pack(pack);
+    pub fn set_pack(&self, pack: Option<&Pack>) -> usize {
+        let samples = pack.map(SampleSet::from_pack).unwrap_or_default();
         let count = samples.count();
         *self.samples.write().unwrap() = samples;
         count
@@ -140,7 +140,7 @@ impl Engine {
             .or_else(|| Self::pick(&self.cursor, &samples.enter))
             .or_else(|| Self::pick(&self.cursor, &samples.mouse_left))
             .ok_or_else(|| "This pack has no playable samples".to_string())?;
-        self.audio.read().unwrap().play(bytes, 1.0);
+        self.audio.play(bytes, 1.0);
         Ok(())
     }
 
@@ -159,7 +159,7 @@ impl Engine {
 
     fn emit(&self, list: &[Arc<[u8]>]) {
         if let Some(bytes) = Self::pick(&self.cursor, list) {
-            self.audio.read().unwrap().play(bytes, 1.0);
+            self.audio.play(bytes, 1.0);
         }
     }
 

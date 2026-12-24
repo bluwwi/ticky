@@ -1,0 +1,570 @@
+import "../assets/fonts/Manrope-Variable.ttf";
+import { Palette, ComboBox, ScrollView } from "std-widgets.slint";
+
+component Control inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    out property <bool> hovered: touch.has-hover && root.enabled;
+    out property <bool> down: touch.pressed && root.hovered;
+    callback activate();
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.activate(); } }
+    forward-focus: focus;
+    border-width: 1px;
+    border-color: focus.has-focus ? #fff : transparent;
+    border-radius: 9px;
+    background: root.down ? #393a40 : root.hovered ? #2a2b30 : transparent;
+    animate background { duration: 100ms; }
+
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return {
+                root.activate();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    @children
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.activate(); }
+    }
+}
+
+component SwitchRow inherits Control {
+    in property <bool> checked;
+    in property <color> accent;
+    height: 42px;
+    accessible-role: switch;
+    accessible-checked: root.checked;
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            text: root.label;
+            color: #edeef1;
+            font-size: 14px;
+            font-weight: 600;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 38px;
+            cross-axis-self-alignment: center;
+            height: 22px;
+            border-radius: 11px;
+            background: root.checked ? root.accent : #53545c;
+            animate background { duration: 120ms; }
+            Rectangle {
+                x: root.checked ? 19px : 3px;
+                y: 3px;
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                background: root.checked ? #18191b : #fafafa;
+                animate x { duration: 140ms; easing: ease-out; }
+            }
+        }
+    }
+}
+
+component Wave inherits HorizontalLayout {
+    in property <color> tint;
+    width: 26px;
+    height: 28px;
+    spacing: 2px;
+    for bar in [9, 20, 28, 15, 8]: Rectangle {
+        cross-axis-self-alignment: center;
+        height: bar * 1px;
+        border-radius: 2px;
+        background: root.tint;
+    }
+}
+
+component Keycap inherits Rectangle {
+    in property <string> legend;
+    in property <color> tint;
+    in property <bool> interactive: true;
+    callback hit();
+    property <bool> pressed: touch.pressed && touch.has-hover;
+    property <color> face: touch.has-hover && root.interactive ? root.tint.brighter(18%) : root.tint;
+
+    border-radius: 6px;
+    background: root.tint.darker(44%);
+    Rectangle {
+        x: 1px;
+        y: root.pressed ? 3px : 0px;
+        width: parent.width - 2px;
+        height: parent.height - 4px;
+        border-radius: 5px;
+        border-color: root.face.brighter(13%);
+        border-width: 1px;
+        background: @linear-gradient(180deg, root.face, root.face.darker(7%));
+        animate y { duration: 60ms; }
+        Text {
+            text: root.legend;
+            font-size: 11px;
+            font-weight: 800;
+            color: #24252a;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.interactive;
+        mouse-cursor: pointer;
+        clicked => { root.hit(); }
+    }
+}
+
+component Keyboard inherits Rectangle {
+    in property <color> accent;
+    in property <bool> enabled;
+    callback preview();
+    border-radius: 16px;
+    background: @linear-gradient(135deg, root.accent.with-alpha(0.13), #ffffff08);
+
+    // A compact four-row board. The key faces share the selected pack's palette.
+    Rectangle {
+        width: min(448px, parent.width - 38px);
+        height: 156px;
+        border-radius: 13px;
+        background: #090a0c;
+        border-width: 1px;
+        border-color: #ffffff25;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 7px;
+        drop-shadow-color: #0006;
+        VerticalLayout {
+            padding: 9px;
+            spacing: 4px;
+            for row[i] in [
+                ["Esc", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "Del"],
+                ["Tab", "A", "S", "D", "F", "G", "H", "J", "K", "L", "Enter"],
+                ["Shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/"],
+                ["Ctrl", "Win", "Alt", "", "Fn", "<", ">"]
+            ]: HorizontalLayout {
+                spacing: 4px;
+                for key[j] in row: Keycap {
+                    legend: key;
+                    horizontal-stretch: key == "" ? 6 : (key == "Shift" || key == "Enter") ? 2 : 1;
+                    tint: (i == 0 && j == 0) || key == "Enter" || key == "" ? root.accent
+                        : i == 3 || j == 0 || key == "Del" ? #a5a6ac : #e8e5e0;
+                    interactive: root.enabled;
+                    hit => { root.preview(); }
+                }
+            }
+        }
+    }
+}
+
+component PackChoice inherits Control {
+    in property <string> initial;
+    in property <color> accent;
+    in property <bool> selected;
+    height: 54px;
+    states [
+        chosen when root.selected : { background: root.accent.with-alpha(0.12); }
+    ]
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Keycap {
+            width: 30px;
+            cross-axis-self-alignment: center;
+            height: 31px;
+            legend: root.initial;
+            tint: root.accent;
+            interactive: false;
+        }
+        Text {
+            text: root.label;
+            color: root.selected ? #ffffff : #c4c5ca;
+            font-size: 14px;
+            font-weight: 650;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.selected : Path {
+            width: 14px;
+            cross-axis-self-alignment: center;
+            height: 10px;
+            viewbox-width: 14;
+            viewbox-height: 10;
+            stroke: root.accent;
+            stroke-width: 2px;
+            commands: "M1 5 L5 9 L13 1";
+        }
+    }
+}
+
+export struct PackInfo {
+    id: string,
+    name: string,
+    initial: string,
+    author: string,
+    license: string,
+    description: string,
+}
+
+export component AppWindow inherits Window {
+    title: "Ticky";
+    default-font-family: "Manrope";
+    preferred-width: 846px;
+    preferred-height: 592px;
+    min-width: 756px;
+    min-height: 580px;
+    background: #17181b;
+
+    in property <[PackInfo]> packs;
+    in property <string> output-override;
+    in property <string> output-name: "Connecting...";
+    in property <bool> connected;
+    in property <bool> fallback;
+    in-out property <int> current-pack: 0;
+    private property <PackInfo> pack: root.packs[root.current-pack];
+    in property <[string]> output-devices;
+    in-out property <int> output-device-index: 0;
+    in-out property <bool> sound-enabled: true;
+    in-out property <bool> muted: false;
+    in-out property <bool> autostart-enabled: false;
+    in-out property <string> status: "Ready";
+
+    callback select-pack(int);
+    callback select-output(int, string);
+    callback apply();
+    callback preview();
+    callback reload-packs();
+    callback open-data();
+    callback show-about();
+    callback quit-app();
+
+    init => {
+        Palette.color-scheme = ColorScheme.dark;
+    }
+
+    MenuBar {
+        Menu {
+            title: "File";
+
+            MenuItem {
+                title: "Apply settings";
+                shortcut: @keys(Control + S);
+                activated => { root.apply(); }
+            }
+
+            MenuSeparator {}
+
+            MenuItem {
+                title: "Open packs folder";
+                activated => { root.open-data(); }
+            }
+
+            MenuSeparator {}
+
+            MenuItem {
+                title: "Quit";
+                shortcut: @keys(Control + Q);
+                activated => { root.quit-app(); }
+            }
+        }
+
+        Menu {
+            title: "Sound";
+
+            MenuItem {
+                title: "Preview selected pack";
+                shortcut: @keys(Control + P);
+                activated => { root.preview(); }
+            }
+
+            MenuSeparator {}
+
+            MenuItem {
+                title: "Sound enabled";
+                checkable: true;
+                checked <=> root.sound-enabled;
+                activated => { root.apply(); }
+            }
+
+            MenuItem {
+                title: "Mute";
+                checkable: true;
+                checked <=> root.muted;
+                activated => { root.apply(); }
+            }
+        }
+
+        Menu {
+            title: "Packs";
+
+            MenuItem {
+                title: "Reload packs";
+                activated => { root.reload-packs(); }
+            }
+
+            MenuItem {
+                title: "Preview current pack";
+                activated => { root.preview(); }
+            }
+        }
+
+        Menu {
+            title: "Help";
+
+            MenuItem {
+                title: "About Ticky";
+                activated => { root.show-about(); }
+            }
+        }
+    }
+
+
+    pure function pack-color(id: string) -> color {
+        return id == "cherry-blue" ? #83bbff : id == "classic-office" ? #ffba69 :
+            id == "orange" ? #ff8451 : id == "tactile" ? #b9a1ff : #78debc;
+    }
+    private property <bool> has-pack: root.packs.length > 0;
+    private property <bool> live: root.sound-enabled && !root.muted;
+    private property <color> accent: root.has-pack ? pack-color(root.pack.id) : #ffba69;
+
+    HorizontalLayout {
+        Rectangle {
+            background: #101114;
+            width: 232px;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                HorizontalLayout {
+                    height: 56px;
+                    padding-left: 12px;
+                    spacing: 11px;
+                    Wave { tint: root.accent; cross-axis-self-alignment: center; }
+                    Text {
+                        text: "Ticky";
+                        font-size: 26px;
+                        font-weight: 800;
+                        color: #f6f6f8;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                }
+                HorizontalLayout {
+                    height: 32px;
+                    padding-left: 12px;
+                    Text {
+                        text: "SOUND PACKS";
+                        font-size: 11px;
+                        font-weight: 750;
+                        letter-spacing: 1.2px;
+                        color: #92949e;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    Control {
+                        label: "Reload packs";
+                        width: 32px;
+                        activate => { root.reload-packs(); }
+                        Path {
+                            width: 16px;
+                            height: 16px;
+                            viewbox-width: 18;
+                            viewbox-height: 18;
+                            stroke: #bebfc7;
+                            stroke-width: 1.6px;
+                            commands: "M16 2 V7 H11 M16 7 A7 7 0 1 0 16 11";
+                        }
+                    }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    horizontal-scrollbar-policy: always-off;
+                    VerticalLayout {
+                        spacing: 5px;
+                        alignment: start;
+                        for item[i] in root.packs: PackChoice {
+                            label: item.name;
+                            initial: item.initial;
+                            selected: i == root.current-pack;
+                            accent: root.pack-color(item.id);
+                            activate => { root.select-pack(i); }
+                        }
+                    }
+                }
+                Control {
+                    height: 40px;
+                    label: "Open packs folder";
+                    activate => { root.open-data(); }
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        spacing: 10px;
+                        Path {
+                            width: 18px;
+                            height: 16px;
+                            viewbox-width: 20;
+                            cross-axis-self-alignment: center;
+                            viewbox-height: 18;
+                            stroke-width: 1.6px;
+                            stroke: #bebfc7;
+                            commands: "M1 15 V3 Q1 1 3 1 H8 L11 4 H17 Q19 4 19 6 V15 Q19 17 17 17 H3 Q1 17 1 15 Z M1 7 H19";
+                        }
+                        Text {
+                            text: "Open packs folder";
+                            color: #c8c9d0;
+                            font-size: 13px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+                Rectangle { height: 1px; background: #2a2b30; }
+                SwitchRow {
+                    label: root.live ? "Sounds on" : "Sounds off";
+                    checked: root.live;
+                    accent: root.accent;
+                    activate => {
+                        root.muted = root.live;
+                        root.sound-enabled = true;
+                        root.apply();
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            padding-left: 32px;
+            padding-right: 32px;
+            padding-top: 26px;
+            padding-bottom: 16px;
+            spacing: 13px;
+            HorizontalLayout {
+                height: 62px;
+                spacing: 16px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 3px;
+                    Text {
+                        text: root.has-pack ? root.pack.name : "No sound packs";
+                        font-size: 28px;
+                        font-weight: 800;
+                        color: #f7f6f4;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: root.has-pack ? root.pack.license + (root.pack.license != "" && root.pack.author != "" ? "  ·  " : "") + root.pack.author : "";
+                        color: #acaeb9;
+                        font-size: 12px;
+                        overflow: elide;
+                    }
+                }
+                Control {
+                    label: "Preview";
+                    enabled: root.has-pack && root.connected;
+                    cross-axis-self-alignment: center;
+                    width: 112px;
+                    height: 40px;
+                    background: self.down ? root.accent.darker(10%) : self.hovered ? root.accent.brighter(12%) : root.accent;
+                    opacity: self.enabled ? 1 : 0.45;
+                    activate => { root.preview(); }
+                    HorizontalLayout {
+                        padding-left: 18px;
+                        spacing: 9px;
+                        Path {
+                            width: 11px;
+                            cross-axis-self-alignment: center;
+                            height: 14px;
+                            fill: #17181b;
+                            commands: "M0 0 L11 7 L0 14 Z";
+                        }
+                        Text {
+                            text: "Preview";
+                            font-size: 14px;
+                            font-weight: 800;
+                            color: #17181b;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+            }
+            Keyboard {
+                min-height: 180px;
+                vertical-stretch: 1;
+                accent: root.accent;
+                enabled: root.connected && root.has-pack;
+                preview => { root.preview(); }
+            }
+            Text {
+                text: root.has-pack ? root.pack.description : "Open the packs folder, add a pack with a pack.toml file, then reload.";
+                wrap: word-wrap;
+                height: 44px;
+                font-size: 13px;
+                color: #c0c1c9;
+                overflow: elide;
+            }
+            Rectangle { height: 1px; background: #323338; }
+            HorizontalLayout {
+                height: 56px;
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 5px;
+                    horizontal-stretch: 1;
+                    Text { text: "Audio output"; font-size: 14px; font-weight: 650; color: #edeef1; }
+                    Text {
+                        text: (root.fallback && root.connected ? "Fallback · " : "") + root.output-name;
+                        wrap: word-wrap;
+                        color: root.connected && !root.fallback ? #afb1ba : #ffba69;
+                        font-size: 12px;
+                        overflow: elide;
+                    }
+                }
+                device := ComboBox {
+                    width: 222px;
+                    height: 38px;
+                    cross-axis-self-alignment: center;
+                    accessible-label: "Audio output";
+                    model: root.output-devices;
+                    current-index <=> root.output-device-index;
+                    selected(name) => { root.select-output(device.current-index, name); }
+                }
+            }
+            SwitchRow {
+                label: "Start with Windows";
+                checked: root.autostart-enabled;
+                accent: root.accent;
+                activate => {
+                    root.autostart-enabled = !root.autostart-enabled;
+                    root.apply();
+                }
+            }
+            Rectangle { height: 1px; background: #323338; }
+            HorizontalLayout {
+                height: 19px;
+                spacing: 8px;
+                Rectangle {
+                    width: 7px;
+                    cross-axis-self-alignment: center;
+                    height: 7px;
+                    border-radius: 4px;
+                    background: root.live && root.connected && root.has-pack ? #80d5ad : #9799a2;
+                }
+                Text {
+                    text: root.status;
+                    font-size: 12px;
+                    color: #a4a6b0;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}

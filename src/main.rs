@@ -4,436 +4,12 @@ mod audio;
 mod autostart;
 mod config;
 mod hooks;
+mod notifications;
 mod packs;
 
 slint::slint! {
     #[edition = "1.19"]
-
-    import "../assets/fonts/Manrope-Variable.ttf";
-    import { Palette, VerticalBox, ComboBox } from "std-widgets.slint";
-
-    component Toggle {
-        in-out property <bool> on;
-        callback toggled();
-
-        width: 44px;
-        height: 24px;
-
-        Rectangle {
-            width: parent.width;
-            height: parent.height;
-            border-radius: 12px;
-            background: root.on ? #7C5CFF : #262A33;
-            animate background { duration: 120ms; }
-        }
-
-        Rectangle {
-            width: 18px;
-            height: 18px;
-            y: 3px;
-            x: root.on ? parent.width - 21px : 3px;
-            border-radius: 9px;
-            background: #F4F5F7;
-            animate x { duration: 120ms; easing: ease-out; }
-        }
-
-        ta := TouchArea {
-            clicked => {
-                root.on = !root.on;
-                root.toggled();
-            }
-        }
-    }
-
-    component PackCard inherits Rectangle {
-        in property <string> title;
-        in property <string> subtitle;
-        in property <bool> selected;
-        callback choose();
-
-        height: 78px;
-        horizontal-stretch: 1;
-        border-radius: 12px;
-        background: selected ? #211C3A : #161921;
-        border-width: 1px;
-        border-color: selected ? #7C5CFF : #232733;
-
-        VerticalLayout {
-            padding: 14px;
-            spacing: 4px;
-
-            Text {
-                text: title;
-                color: #F2F3F5;
-                font-size: 15px;
-                font-weight: 600;
-                overflow: elide;
-            }
-
-            Text {
-                text: subtitle;
-                color: #8A90A0;
-                font-size: 11px;
-                overflow: elide;
-            }
-        }
-
-        ta := TouchArea {
-            clicked => { root.choose(); }
-        }
-    }
-
-    component ActionButton inherits Rectangle {
-        in property <string> label;
-        in property <bool> primary: false;
-        callback pressed();
-
-        height: 40px;
-        min-width: 112px;
-        border-radius: 10px;
-        background: primary ? (ta.has-hover ? #8B7BFF : #7C5CFF) : (ta.has-hover ? #232833 : #1A1E27);
-        border-width: 1px;
-        border-color: primary ? #7C5CFF : #2A2F3B;
-
-        Text {
-            text: label;
-            color: primary ? #FFFFFF : #D7DAE2;
-            font-size: 13px;
-            font-weight: 600;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-
-        ta := TouchArea {
-            clicked => { root.pressed(); }
-        }
-    }
-
-    component OptionRow inherits Rectangle {
-        in property <string> label;
-        in property <string> hint;
-        in-out property <bool> on;
-        callback toggled();
-
-        height: 56px;
-        border-radius: 12px;
-        background: #161921;
-        border-width: 1px;
-        border-color: #232733;
-
-        HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 14px;
-            spacing: 12px;
-
-            VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 1;
-                spacing: 2px;
-
-                Text {
-                    text: label;
-                    color: #E7E9EE;
-                    font-size: 13px;
-                    font-weight: 600;
-                    vertical-alignment: center;
-                }
-
-                Text {
-                    text: hint;
-                    color: #7E8494;
-                    font-size: 11px;
-                    overflow: elide;
-                }
-            }
-
-            Toggle {
-                on <=> root.on;
-                toggled => { root.toggled(); }
-            }
-        }
-    }
-
-    export component AppWindow inherits Window {
-        title: "Ticky";
-        default-font-family: "Manrope";
-        preferred-width: 560px;
-        preferred-height: 780px;
-        min-width: 480px;
-        min-height: 680px;
-        background: #0E0F12;
-
-        in property <[string]> pack-names;
-        in property <[string]> pack-authors;
-        in-out property <int> current-pack: 0;
-        in property <string> current-pack-author: "";
-        in property <string> current-pack-license: "";
-        in property <string> current-pack-description: "";
-        in property <[string]> output-devices;
-        in-out property <int> output-device-index: 0;
-        in-out property <bool> sound-enabled: true;
-        in-out property <bool> muted: false;
-        in-out property <bool> autostart-enabled: false;
-        in-out property <string> status: "Ready";
-
-        callback select-pack(int);
-        callback select-output(string);
-        callback apply();
-        callback preview();
-        callback reload-packs();
-        callback open-data();
-        callback show-about();
-        callback quit-app();
-
-        init => {
-            Palette.color-scheme = ColorScheme.dark;
-        }
-
-        MenuBar {
-            Menu {
-                title: "File";
-
-                MenuItem {
-                    title: "Apply settings";
-                    shortcut: @keys(Control + S);
-                    activated => { root.apply(); }
-                }
-
-                MenuSeparator {}
-
-                MenuItem {
-                    title: "Open packs folder";
-                    activated => { root.open-data(); }
-                }
-
-                MenuSeparator {}
-
-                MenuItem {
-                    title: "Quit";
-                    shortcut: @keys(Control + Q);
-                    activated => { root.quit-app(); }
-                }
-            }
-
-            Menu {
-                title: "Sound";
-
-                MenuItem {
-                    title: "Preview selected pack";
-                    shortcut: @keys(Control + P);
-                    activated => { root.preview(); }
-                }
-
-                MenuSeparator {}
-
-                MenuItem {
-                    title: "Sound enabled";
-                    checkable: true;
-                    checked <=> root.sound-enabled;
-                    activated => { root.apply(); }
-                }
-
-                MenuItem {
-                    title: "Mute";
-                    checkable: true;
-                    checked <=> root.muted;
-                    activated => { root.apply(); }
-                }
-            }
-
-            Menu {
-                title: "Packs";
-
-                MenuItem {
-                    title: "Reload packs";
-                    activated => { root.reload-packs(); }
-                }
-
-                MenuItem {
-                    title: "Preview current pack";
-                    activated => { root.preview(); }
-                }
-            }
-
-            Menu {
-                title: "Help";
-
-                MenuItem {
-                    title: "About Ticky";
-                    activated => { root.show-about(); }
-                }
-            }
-        }
-
-        VerticalBox {
-            padding: 22px;
-            spacing: 14px;
-
-            VerticalBox {
-                spacing: 2px;
-
-                Text {
-                    text: "Ticky";
-                    color: #F5F6F8;
-                    font-size: 28px;
-                    font-weight: 700;
-                }
-
-                Text {
-                    text: "Keyboard and mouse sounds";
-                    color: #8A90A0;
-                    font-size: 12px;
-                }
-            }
-
-            Text {
-                text: "SOUND PACK";
-                color: #6F7585;
-                font-size: 11px;
-                font-weight: 600;
-            }
-
-            HorizontalLayout {
-                spacing: 10px;
-
-                for name[i] in root.pack-names : PackCard {
-                    title: name;
-                    subtitle: i < root.pack-authors.length ? root.pack-authors[i] : "";
-                    selected: root.current-pack == i;
-                    choose => { root.select-pack(i); }
-                }
-            }
-
-            Rectangle {
-                height: 88px;
-                border-radius: 12px;
-                background: #161921;
-                border-width: 1px;
-                border-color: #232733;
-
-                VerticalLayout {
-                    padding: 14px;
-                    spacing: 6px;
-
-                    Text {
-                        text: root.current-pack-description;
-                        color: #C9CDD6;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                    }
-
-                    Text {
-                        text: "By " + root.current-pack-author + "  ·  " + root.current-pack-license;
-                        color: #8A90A0;
-                        font-size: 11px;
-                        overflow: elide;
-                    }
-                }
-            }
-
-            Text {
-                text: "OUTPUT";
-                color: #6F7585;
-                font-size: 11px;
-                font-weight: 600;
-            }
-
-            Rectangle {
-                height: 56px;
-                border-radius: 12px;
-                background: #161921;
-                border-width: 1px;
-                border-color: #232733;
-
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 12px;
-                    spacing: 12px;
-
-                    Text {
-                        text: "Output device";
-                        color: #E7E9EE;
-                        font-size: 13px;
-                        font-weight: 600;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                    }
-
-                    ComboBox {
-                        min-width: 260px;
-                        model: root.output-devices;
-                        current-index: root.output-device-index;
-                        selected(name) => { root.select-output(name); }
-                    }
-                }
-            }
-
-            Text {
-                text: "OPTIONS";
-                color: #6F7585;
-                font-size: 11px;
-                font-weight: 600;
-            }
-
-            OptionRow {
-                label: "Sound enabled";
-                hint: "Play sounds for keyboard and mouse input";
-                on <=> root.sound-enabled;
-                toggled => { root.apply(); }
-            }
-
-            OptionRow {
-                label: "Mute";
-                hint: "Keep the app running without making noise";
-                on <=> root.muted;
-                toggled => { root.apply(); }
-            }
-
-            OptionRow {
-                label: "Start with Windows";
-                hint: "Launch Ticky automatically when you sign in";
-                on <=> root.autostart-enabled;
-                toggled => { root.apply(); }
-            }
-
-            HorizontalLayout {
-                alignment: end;
-                spacing: 10px;
-
-                ActionButton {
-                    label: "Preview";
-                    pressed => { root.preview(); }
-                }
-
-                ActionButton {
-                    label: "Apply settings";
-                    primary: true;
-                    pressed => { root.apply(); }
-                }
-            }
-
-            HorizontalLayout {
-                alignment: start;
-                spacing: 8px;
-
-                Rectangle {
-                    width: 8px;
-                    height: 8px;
-                    border-radius: 4px;
-                    background: #53D769;
-                }
-
-                Text {
-                    text: root.status;
-                    color: #8A90A0;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    overflow: elide;
-                }
-            }
-        }
-    }
+    export { AppWindow, PackInfo } from "app.slint";
 }
 
 use slint::{ModelRc, SharedString, VecModel};
@@ -458,7 +34,6 @@ fn main() -> Result<(), slint::PlatformError> {
         .unwrap_or_else(|| autostart::is_enabled().unwrap_or(false));
     let autostart_error = autostart::set_enabled(autostart).err();
     let loaded = packs::load_packs();
-    let devices = Rc::new(audio::output_devices());
 
     let window = AppWindow::new()?;
 
@@ -467,37 +42,19 @@ fn main() -> Result<(), slint::PlatformError> {
         .position(|pack| pack.manifest.id == config.active_pack)
         .unwrap_or(0);
 
-    let preferred_device = if config.output_device.is_empty() {
-        audio::preferred_output_name()
-    } else {
-        Some(config.output_device.clone())
-    };
-    let device_index = preferred_device
-        .as_ref()
-        .and_then(|name| devices.iter().position(|device| device == name))
-        .unwrap_or(0);
-
     window.set_sound_enabled(config.sound_enabled);
     window.set_muted(config.muted);
     window.set_autostart_enabled(autostart);
-    set_pack_models(&window, &loaded);
+    set_pack_model(&window, &loaded);
     window.set_current_pack(active as i32);
-    show_pack(&window, loaded.get(active));
-    window.set_output_devices(ModelRc::new(VecModel::from(
-        devices
-            .iter()
-            .map(|name| SharedString::from(name.as_str()))
-            .collect::<Vec<_>>(),
-    )));
-    window.set_output_device_index(device_index as i32);
-
-    let selected_device = devices.get(device_index).cloned();
-    let audio = audio::AudioHandle::spawn(selected_device);
+    window.set_output_override(config.output_override.clone().unwrap_or_default().into());
+    let weak = window.as_weak();
+    let audio = audio::AudioHandle::spawn(config.output_override, move |state| {
+        let _ = weak.upgrade_in_event_loop(move |window| show_output(&window, state));
+    });
     let engine = Arc::new(hooks::Engine::new(audio));
     engine.set_flags(config.sound_enabled, config.muted);
-    if let Some(pack) = loaded.get(active) {
-        engine.set_pack(pack);
-    }
+    engine.set_pack(loaded.get(active));
     hooks::start(engine.clone());
 
     window.set_status(initial_status(loaded.len()).into());
@@ -512,7 +69,6 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_select_pack({
         let weak = weak.clone();
         let packs = packs.clone();
-        let devices = devices.clone();
         let engine = engine.clone();
         move |index| {
             let Some(window) = weak.upgrade() else {
@@ -524,42 +80,34 @@ fn main() -> Result<(), slint::PlatformError> {
                 return;
             };
             window.set_current_pack(index);
-            show_pack(&window, Some(pack));
-            engine.set_pack(pack);
-            save_config(&window, &packs, &engine, &devices);
+            engine.set_pack(Some(pack));
+            save_config(&window, &packs, &engine);
         }
     });
 
     window.on_select_output({
         let weak = weak.clone();
         let packs = packs.clone();
-        let devices = devices.clone();
         let engine = engine.clone();
-        move |selected: SharedString| {
-            let Some(window) = weak.upgrade() else {
-                return;
-            };
-            let name = selected.to_string();
-            let Some(idx) = devices.iter().position(|device| device == &name) else {
-                return;
-            };
-            window.set_output_device_index(idx as i32);
-            engine.set_audio(audio::AudioHandle::spawn(Some(name.clone())));
-            save_config(&window, &packs.borrow(), &engine, &devices);
-            window.set_status(format!("Output: {name} - live input active").into());
+        move |index, selected: SharedString| {
+            let Some(window) = weak.upgrade() else { return };
+            let choice = (index > 0).then(|| selected.to_string());
+            window.set_output_override(choice.clone().unwrap_or_default().into());
+            window.set_output_device_index(index);
+            engine.select_output(choice);
+            save_config(&window, &packs.borrow(), &engine);
         }
     });
 
     window.on_apply({
         let weak = weak.clone();
         let packs = packs.clone();
-        let devices = devices.clone();
         let engine = engine.clone();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            save_config(&window, &packs.borrow(), &engine, &devices);
+            save_config(&window, &packs.borrow(), &engine);
         }
     });
 
@@ -571,6 +119,10 @@ fn main() -> Result<(), slint::PlatformError> {
             let Some(window) = weak.upgrade() else {
                 return;
             };
+            if !window.get_connected() {
+                window.set_status("Waiting for an audio output".into());
+                return;
+            }
             let idx = window.get_current_pack().max(0) as usize;
             let name = packs
                 .borrow()
@@ -579,7 +131,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 .unwrap_or_else(|| "selected pack".to_string());
 
             match engine.preview() {
-                Ok(()) => window.set_status(format!("Playing {name}").into()),
+                Ok(()) => window.set_status(format!("Previewed {name}").into()),
                 Err(err) => window.set_status(err.into()),
             }
         }
@@ -593,19 +145,22 @@ fn main() -> Result<(), slint::PlatformError> {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let mut reloaded = packs::load_packs();
+            let active = packs
+                .borrow()
+                .get(window.get_current_pack() as usize)
+                .map(|pack| pack.manifest.id.clone());
+            let reloaded = packs::load_packs();
             let count = reloaded.len();
-            set_pack_models(&window, &reloaded);
+            set_pack_model(&window, &reloaded);
 
-            let idx = (window.get_current_pack().max(0) as usize).min(count.saturating_sub(1));
+            let idx = reloaded
+                .iter()
+                .position(|pack| Some(&pack.manifest.id) == active.as_ref())
+                .unwrap_or(0);
             window.set_current_pack(idx as i32);
-            show_pack(&window, reloaded.get(idx));
-            if let Some(pack) = reloaded.get(idx) {
-                engine.set_pack(pack);
-            }
-
-            *packs.borrow_mut() = std::mem::take(&mut reloaded);
-            window.set_status(format!("Reloaded {count} pack(s) - live input active").into());
+            engine.set_pack(reloaded.get(idx));
+            *packs.borrow_mut() = reloaded;
+            window.set_status(format!("Reloaded {count} sound packs").into());
         }
     });
 
@@ -627,26 +182,24 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = weak.clone();
         move || {
             if let Some(window) = weak.upgrade() {
-                window.set_status(
-                    "Ticky 0.1.0 - built with Rust and Slint. Sounds are CC0.".into(),
-                );
+                window.set_status("Ticky 0.1.0  \u{b7}  Built with Rust and Slint".into());
             }
         }
     });
 
     window.on_quit_app({
         let weak = weak.clone();
-        let engine = engine.clone();
         move || {
             if let Some(window) = weak.upgrade() {
                 let _ = window.hide();
             }
-            engine.shutdown_audio();
             let _ = slint::quit_event_loop();
         }
     });
 
-    window.run()
+    let result = window.run();
+    engine.shutdown_audio();
+    result
 }
 
 fn initial_status(pack_count: usize) -> String {
@@ -655,7 +208,7 @@ fn initial_status(pack_count: usize) -> String {
     } else if thockly_running() {
         "Thockly is running - quit it to avoid double sounds".to_string()
     } else {
-        format!("Live input active - {pack_count} sound pack(s) loaded")
+        format!("{pack_count} sound packs loaded")
     }
 }
 
@@ -676,50 +229,56 @@ fn thockly_running() -> bool {
         .unwrap_or(false)
 }
 
-fn set_pack_models(window: &AppWindow, packs: &[packs::Pack]) {
-    let names: Vec<SharedString> = packs
-        .iter()
-        .map(|pack| pack.manifest.name.clone().into())
-        .collect();
-    let authors: Vec<SharedString> = packs
-        .iter()
-        .map(|pack| format!("by {}", pack.manifest.author).into())
-        .collect();
-    window.set_pack_names(ModelRc::new(VecModel::from(names)));
-    window.set_pack_authors(ModelRc::new(VecModel::from(authors)));
-}
-
-fn show_pack(window: &AppWindow, pack: Option<&packs::Pack>) {
-    match pack {
-        Some(pack) => {
-            window.set_current_pack_author(pack.manifest.author.clone().into());
-            window.set_current_pack_license(pack.manifest.license.clone().into());
-            window.set_current_pack_description(pack.manifest.description.clone().into());
-        }
-        None => {
-            window.set_current_pack_author("".into());
-            window.set_current_pack_license("".into());
-            window.set_current_pack_description(
-                "No sound packs found. Add a folder with a pack.toml to assets/packs.".into(),
-            );
-        }
+fn show_output(window: &AppWindow, state: audio::OutputState) {
+    // Ignore an older worker response if the user just changed the selection.
+    if state.selected.as_deref().unwrap_or_default() != window.get_output_override().as_str() {
+        return;
     }
+    let index = state
+        .devices
+        .iter()
+        .position(|name| Some(name) == state.selected.as_ref())
+        .map_or(0, |i| i + 1);
+    let names: Vec<SharedString> = std::iter::once("Automatic (Windows)".into())
+        .chain(state.devices.into_iter().map(SharedString::from))
+        .collect();
+    window.set_output_devices(ModelRc::new(VecModel::from(names)));
+    window.set_output_device_index(index as i32);
+    window.set_connected(state.active.is_some());
+    window.set_fallback(state.fallback);
+    window.set_output_name(
+        state
+            .active
+            .unwrap_or_else(|| "No output available - retrying".to_string())
+            .into(),
+    );
 }
 
-fn save_config(
-    window: &AppWindow,
-    packs: &[packs::Pack],
-    engine: &hooks::Engine,
-    devices: &[String],
-) {
+fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
+    let items: Vec<PackInfo> = packs
+        .iter()
+        .map(|pack| {
+            let manifest = &pack.manifest;
+            PackInfo {
+                id: manifest.id.as_str().into(),
+                name: manifest.name.as_str().into(),
+                initial: manifest.name.chars().take(1).collect::<String>().into(),
+                author: manifest.author.as_str().into(),
+                license: manifest.license.as_str().into(),
+                description: manifest.description.as_str().into(),
+            }
+        })
+        .collect();
+    window.set_packs(ModelRc::new(VecModel::from(items)));
+}
+
+fn save_config(window: &AppWindow, packs: &[packs::Pack], engine: &hooks::Engine) {
     let idx = window.get_current_pack().max(0) as usize;
     let sound_enabled = window.get_sound_enabled();
     let muted = window.get_muted();
     let autostart = window.get_autostart_enabled();
-    let output_device = devices
-        .get(window.get_output_device_index().max(0) as usize)
-        .cloned()
-        .unwrap_or_default();
+    let selected = window.get_output_override();
+    let output_override = (!selected.is_empty()).then(|| selected.to_string());
 
     engine.set_flags(sound_enabled, muted);
 
@@ -730,7 +289,7 @@ fn save_config(
             .unwrap_or_default(),
         sound_enabled,
         muted,
-        output_device,
+        output_override,
         autostart: Some(autostart),
     };
 
@@ -742,7 +301,7 @@ fn save_config(
                 .unwrap_or("settings");
             match autostart::set_enabled(autostart) {
                 Ok(()) => {
-                    window.set_status(format!("Saved {name} - live input active").into());
+                    window.set_status("Settings saved".into());
                 }
                 Err(err) => {
                     window.set_status(format!("Saved {name}, but startup failed: {err}").into());
@@ -752,3 +311,6 @@ fn save_config(
         Err(err) => window.set_status(format!("Save failed: {err}").into()),
     }
 }
+
+#[cfg(test)]
+mod ui_tests;

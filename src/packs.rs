@@ -92,6 +92,6 @@ pub fn load_packs() -> Vec<Pack> {
         }
     }
 
-    packs.sort_by(|a, b| a.manifest.name.to_lowercase().cmp(&b.manifest.name.to_lowercase()));
+    packs.sort_by_key(|pack| pack.manifest.name.to_lowercase());
     packs
 }
