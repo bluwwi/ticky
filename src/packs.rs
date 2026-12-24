@@ -40,7 +40,6 @@ pub struct PackManifest {
     pub id: String,
     pub name: String,
     pub bank: Option<String>,
-    pub color: Option<String>,
     #[serde(default)]
     pub author: String,
     #[serde(default)]

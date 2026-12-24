@@ -40,16 +40,18 @@ fn main() -> Result<(), slint::PlatformError> {
     let window = AppWindow::new()?;
     window.set_keys(ModelRc::new(VecModel::from(keyboard::layout())));
 
-    let active = loaded
-        .iter()
-        .position(|pack| pack.manifest.id == config.active_pack)
-        .unwrap_or(0);
+    let active = index_of(&loaded, &config.active_pack);
 
     window.set_sound_enabled(config.sound_enabled);
     window.set_muted(config.muted);
     window.set_autostart_enabled(autostart);
     set_pack_model(&window, &loaded);
     window.set_current_pack(active as i32);
+    let mouse = index_of(&loaded, &config.mouse_pack);
+    window.set_current_mouse(mouse as i32);
+    if let Some(pack) = loaded.get(mouse) {
+        config.mouse_pack.clone_from(&pack.manifest.id);
+    }
     window.set_output_override(config.output_override.clone().unwrap_or_default().into());
     let weak = window.as_weak();
     let audio = audio::AudioHandle::spawn(config.output_override.clone(), move |state| {
@@ -67,7 +69,7 @@ fn main() -> Result<(), slint::PlatformError> {
     engine.configure(&config);
     let settings = Rc::new(RefCell::new(config));
     engine.set_pack(loaded.get(active));
-    engine.set_mouse_pack(loaded.first());
+    engine.set_mouse_pack(loaded.get(mouse));
     hooks::start(engine.clone());
 
     window.set_status(initial_status(loaded.len()).into());
@@ -79,6 +81,35 @@ fn main() -> Result<(), slint::PlatformError> {
 
     let weak = window.as_weak();
 
+    window.on_choose_device({
+        let weak = weak.clone();
+        let settings = settings.clone();
+        move |mouse| {
+            if let Some(window) = weak.upgrade() {
+                window.set_editing_mouse(mouse);
+                show_settings(&window, &settings.borrow());
+            }
+        }
+    });
+
+    window.on_preview_mouse({
+        let weak = weak.clone();
+        let engine = engine.clone();
+        move |button, up| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if !window.get_connected() {
+                window.set_status("Waiting for an audio output".into());
+                return;
+            }
+            match engine.preview_mouse(button as usize, up) {
+                Ok(()) => window.set_status("Previewed mouse sound".into()),
+                Err(err) => window.set_status(err.into()),
+            }
+        }
+    });
+
     window.on_select_pack({
         let settings = settings.clone();
         let weak = weak.clone();
@@ -88,26 +119,23 @@ fn main() -> Result<(), slint::PlatformError> {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let idx = index.max(0) as usize;
             let packs = packs.borrow();
-            let Some(pack) = packs.get(idx) else {
+            let mut config = settings.borrow_mut();
+            let Some(pack) = select_sound(&window, &mut config, &packs, index) else {
                 return;
             };
-            window.set_current_pack(index);
-            engine.set_pack(Some(pack));
-            {
-                let mut config = settings.borrow_mut();
-                config.active_pack.clone_from(&pack.manifest.id);
-                show_settings(&window, &config);
+            if window.get_editing_mouse() {
+                engine.set_mouse_pack(Some(pack));
+            } else {
+                engine.set_pack(Some(pack));
             }
-            save_config(&window, &packs, &engine, &mut settings.borrow_mut());
+            save_config(&window, &engine, &mut config);
         }
     });
 
     window.on_select_output({
         let settings = settings.clone();
         let weak = weak.clone();
-        let packs = packs.clone();
         let engine = engine.clone();
         move |index, selected: SharedString| {
             let Some(window) = weak.upgrade() else { return };
@@ -115,12 +143,7 @@ fn main() -> Result<(), slint::PlatformError> {
             window.set_output_override(choice.clone().unwrap_or_default().into());
             window.set_output_device_index(index);
             engine.select_output(choice);
-            save_config(
-                &window,
-                &packs.borrow(),
-                &engine,
-                &mut settings.borrow_mut(),
-            );
+            save_config(&window, &engine, &mut settings.borrow_mut());
         }
     });
 
@@ -140,18 +163,12 @@ fn main() -> Result<(), slint::PlatformError> {
     window.on_apply({
         let settings = settings.clone();
         let weak = weak.clone();
-        let packs = packs.clone();
         let engine = engine.clone();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            save_config(
-                &window,
-                &packs.borrow(),
-                &engine,
-                &mut settings.borrow_mut(),
-            );
+            save_config(&window, &engine, &mut settings.borrow_mut());
         }
     });
 
@@ -159,7 +176,7 @@ fn main() -> Result<(), slint::PlatformError> {
         let weak = weak.clone();
         let packs = packs.clone();
         let engine = engine.clone();
-        move |key: SharedString, up| {
+        move |key, up| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
@@ -174,7 +191,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 .map(|pack| pack.manifest.name.clone())
                 .unwrap_or_else(|| "selected pack".to_string());
 
-            match engine.preview(preview_code(&key), up) {
+            match engine.preview(key as u32, up) {
                 Ok(()) => window.set_status(format!("Previewed {name}").into()),
                 Err(err) => window.set_status(err.into()),
             }
@@ -190,28 +207,25 @@ fn main() -> Result<(), slint::PlatformError> {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let active = packs
-                .borrow()
-                .get(window.get_current_pack() as usize)
-                .map(|pack| pack.manifest.id.clone());
-            let reloaded = packs::load_packs();
-            let count = reloaded.len();
-            set_pack_model(&window, &reloaded);
-
-            let idx = reloaded
-                .iter()
-                .position(|pack| Some(&pack.manifest.id) == active.as_ref())
-                .unwrap_or(0);
-            window.set_current_pack(idx as i32);
-            engine.set_pack(reloaded.get(idx));
-            *packs.borrow_mut() = reloaded;
             let mut config = settings.borrow_mut();
-            if let Some(pack) = packs.borrow().get(idx) {
+            let reloaded = packs::load_packs();
+            let keyboard = index_of(&reloaded, &config.active_pack);
+            let mouse = index_of(&reloaded, &config.mouse_pack);
+            set_pack_model(&window, &reloaded);
+            window.set_current_pack(keyboard as i32);
+            window.set_current_mouse(mouse as i32);
+            engine.set_pack(reloaded.get(keyboard));
+            engine.set_mouse_pack(reloaded.get(mouse));
+            if let Some(pack) = reloaded.get(keyboard) {
                 config.active_pack.clone_from(&pack.manifest.id);
-                show_settings(&window, &config);
-                engine.configure(&config);
             }
-            window.set_status(format!("Reloaded {count} sound packs").into());
+            if let Some(pack) = reloaded.get(mouse) {
+                config.mouse_pack.clone_from(&pack.manifest.id);
+            }
+            show_settings(&window, &config);
+            engine.configure(&config);
+            window.set_status(format!("Reloaded {} sounds", reloaded.len()).into());
+            *packs.borrow_mut() = reloaded;
         }
     });
 
@@ -259,7 +273,7 @@ fn initial_status(pack_count: usize) -> String {
     } else if thockly_running() {
         "Thockly is running - quit it to avoid double sounds".to_string()
     } else {
-        format!("{pack_count} sound packs loaded")
+        format!("{pack_count} sounds available per device")
     }
 }
 
@@ -305,27 +319,29 @@ fn show_output(window: &AppWindow, state: audio::OutputState) {
     );
 }
 
-fn preview_code(legend: &str) -> u32 {
-    match legend {
-        "" => 32,
-        "Enter" => 13,
-        "Del" => 8,
-        "Tab" => 9,
-        "Esc" => 27,
-        "Shift" => 160,
-        "Ctrl" => 162,
-        "Win" => 91,
-        "Alt" => 164,
-        "," => 188,
-        "." => 190,
-        "/" => 191,
-        "<" => 37,
-        ">" => 39,
-        letter if letter.len() == 1 && letter.as_bytes()[0].is_ascii_uppercase() => {
-            letter.as_bytes()[0] as u32
-        }
-        _ => 9, // Fn has no standard VK. Use the punctuation fallback.
+fn index_of(packs: &[packs::Pack], id: &str) -> usize {
+    packs
+        .iter()
+        .position(|pack| pack.manifest.id == id)
+        .unwrap_or(0)
+}
+
+fn select_sound<'a>(
+    window: &AppWindow,
+    config: &mut config::Config,
+    packs: &'a [packs::Pack],
+    index: i32,
+) -> Option<&'a packs::Pack> {
+    let pack = packs.get(index as usize)?;
+    if window.get_editing_mouse() {
+        window.set_current_mouse(index);
+        config.mouse_pack.clone_from(&pack.manifest.id);
+    } else {
+        window.set_current_pack(index);
+        config.active_pack.clone_from(&pack.manifest.id);
     }
+    show_settings(window, config);
+    Some(pack)
 }
 
 fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
@@ -334,21 +350,8 @@ fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
         .map(|pack| {
             let manifest = &pack.manifest;
             PackInfo {
-                accent: {
-                    let fallback = if manifest.id == "orange" {
-                        0xff8451
-                    } else {
-                        0x78debc
-                    };
-                    let rgb = manifest
-                        .color
-                        .as_deref()
-                        .and_then(|s| u32::from_str_radix(s, 16).ok())
-                        .unwrap_or(fallback);
-                    slint::Color::from_argb_encoded(0xff000000 | rgb)
-                },
+                orange_pack: manifest.id == packs::DEFAULT_PACK,
                 name: manifest.name.as_str().into(),
-                initial: manifest.name.chars().take(1).collect::<String>().into(),
                 author: manifest.author.as_str().into(),
                 license: manifest.license.as_str().into(),
                 description: manifest.description.as_str().into(),
@@ -356,13 +359,22 @@ fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
         })
         .collect();
     window.set_packs(ModelRc::new(VecModel::from(items)));
+    let names = packs
+        .iter()
+        .map(|pack| SharedString::from(pack.manifest.name.as_str()))
+        .collect::<Vec<_>>();
+    window.set_sound_names(ModelRc::new(VecModel::from(names)));
 }
 
 fn show_settings(window: &AppWindow, config: &config::Config) {
     let playback = config.playback;
-    let tuning = config.tuning();
+    let (volume, tuning) = if window.get_editing_mouse() {
+        (config.mouse_gain(), config.mouse_tuning())
+    } else {
+        (playback.volume, config.tuning())
+    };
     window.set_volume_limit(config::MAX_VOLUME * 100.);
-    window.set_volume(playback.volume * 100.);
+    window.set_volume(volume * 100.);
     window.set_keyboard_on(playback.keyboard);
     window.set_releases(playback.releases);
     window.set_mouse_on(playback.mouse);
@@ -377,8 +389,25 @@ fn show_settings(window: &AppWindow, config: &config::Config) {
 }
 
 fn read_settings(window: &AppWindow, config: &mut config::Config) {
+    let gain = (window.get_volume() / 100.).clamp(0., config::MAX_VOLUME);
+    config.mouse_volume.get_or_insert(config.playback.volume);
+    let tuning = config::Tuning {
+        tone: window.get_tone(),
+        pitch: window.get_pitch(),
+        width: window.get_spread() / 100.,
+        smoothing: window.get_smoothing(),
+    };
+    if window.get_editing_mouse() {
+        config.mouse_volume = Some(gain);
+        config
+            .mouse_profiles
+            .insert(config.mouse_pack.clone(), tuning);
+    } else {
+        config.playback.volume = gain;
+        config.profiles.insert(config.active_pack.clone(), tuning);
+    }
     config.playback = config::Playback {
-        volume: (window.get_volume() / 100.).clamp(0., config::MAX_VOLUME),
+        volume: config.playback.volume,
         keyboard: window.get_keyboard_on(),
         releases: window.get_releases(),
         mouse: window.get_mouse_on(),
@@ -387,26 +416,9 @@ fn read_settings(window: &AppWindow, config: &mut config::Config) {
         scroll_style: window.get_scroll_style().clamp(0, 5) as usize,
     };
     config.start_minimized = window.get_start_minimized();
-    config.profiles.insert(
-        config.active_pack.clone(),
-        config::Tuning {
-            tone: window.get_tone(),
-            pitch: window.get_pitch(),
-            width: window.get_spread() / 100.,
-            smoothing: window.get_smoothing(),
-        },
-    );
 }
 
-fn save_config(
-    window: &AppWindow,
-    packs: &[packs::Pack],
-    engine: &hooks::Engine,
-    config: &mut config::Config,
-) {
-    if let Some(pack) = packs.get(window.get_current_pack() as usize) {
-        config.active_pack.clone_from(&pack.manifest.id);
-    }
+fn save_config(window: &AppWindow, engine: &hooks::Engine, config: &mut config::Config) {
     read_settings(window, config);
     config.sound_enabled = window.get_sound_enabled();
     config.muted = window.get_muted();
