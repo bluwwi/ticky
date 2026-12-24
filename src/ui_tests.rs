@@ -45,7 +45,6 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         crate::config::Config::default().active_pack
     );
     window.set_current_pack(0);
-    window.set_status(format!("{} sounds available per device", packs.len()).into());
     let mut state = audio::OutputState {
         devices: vec![
             "Headphones (USB Audio)".into(),
@@ -95,17 +94,30 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     let key_red = |ms| {
         advance(ms);
         let frame = window.window().take_snapshot().unwrap();
-        frame.as_slice()[313 * frame.width() as usize + 100].r
+        frame.as_slice()[328 * frame.width() as usize + 100].r
     };
+    // About and errors are temporary. They must leave the header unchanged.
+    let header = || {
+        let frame = window.window().take_snapshot().unwrap();
+        frame.as_slice()[..64 * frame.width() as usize].to_vec()
+    };
+    advance(300);
+    let normal = header();
+    window.invoke_notify("About Ticky".into());
+    advance(10);
+    assert!(header() != normal);
+    advance(4000);
+    assert!(header() == normal);
+
     let rest = key_red(220);
     screen.dispatch_event(slint::platform::WindowEvent::PointerMoved {
-        position: slint::LogicalPosition::new(100., 313.),
+        position: slint::LogicalPosition::new(100., 328.),
     });
     assert_eq!(key_red(0), rest);
     let entering = key_red(85);
     let hovered = key_red(150);
     assert!(rest < entering && entering < hovered);
-    click(100., 313.);
+    click(100., 328.);
     assert_eq!(key_red(0), hovered);
     let pressing = key_red(30);
     let pressed = key_red(55);
@@ -123,7 +135,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         .global::<PreviewArea>()
         .on_hover(move |_, inside| observed.set(inside));
     for (x, y, inside) in [
-        (290., 452., true),
+        (290., 477., true),
         (110., 554., false),
         (820., 141., false),
         (110., 554., false),
@@ -137,8 +149,8 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     // Drag beyond the track to exercise the upper stop, then check playback gain.
     {
         use slint::platform::{PointerEventButton, WindowEvent};
-        let start = slint::LogicalPosition::new(302., 676.);
-        let end = slint::LogicalPosition::new(850., 676.);
+        let start = slint::LogicalPosition::new(302., 710.);
+        let end = slint::LogicalPosition::new(850., 710.);
         let button = PointerEventButton::Left;
         screen.dispatch_event(WindowEvent::PointerMoved { position: start });
         screen.dispatch_event(WindowEvent::PointerPressed {
@@ -159,14 +171,14 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     window.on_preview(move |key, up| events.borrow_mut().push((key, up)));
     let mut expected = Vec::new();
     for (x, y, code) in [
-        (290., 452., 32),
-        (539., 360., 13),
+        (290., 477., 32),
+        (539., 375., 13),
         (546., 275., 8),
         (653., 275., 36),
         (690., 275., 33),
         (690., 316., 34),
         (744., 316., 103),
-        (850., 430., 269),
+        (850., 455., 269),
         (310., 275., 55),
         (617., 316., 46),
         (58., 217., 27),
@@ -234,8 +246,8 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     read_settings(&window, &mut config);
     render(910, 758);
     shortcut("p");
-    click(280., 291.);
-    click(545., 382.);
+    click(280., 309.);
+    click(545., 400.);
     assert_eq!(
         *pointer.borrow(),
         [(0, false), (0, false), (0, true), (5, false)]
@@ -277,7 +289,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     assert!(!window.get_muted());
     click(566., 45.);
     assert_eq!(window.get_page(), 2);
-    click(110., 343.);
+    click(110., 361.);
     assert!(!window.get_mouse_on());
     assert!(window.get_scroll_on());
     click(455., 45.);
@@ -287,15 +299,15 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         click(491., y);
         key(edge.into());
     };
-    tune(294., Key::Home);
+    tune(312., Key::Home);
     assert_eq!(window.get_tone(), -100.);
-    tune(360., Key::End);
+    tune(378., Key::End);
     assert_eq!(window.get_pitch(), 12.);
-    tune(426., Key::Home);
+    tune(444., Key::Home);
     assert_eq!(window.get_spread(), 0.);
     key(Key::RightArrow.into());
     assert_eq!(window.get_spread(), 1.);
-    click(825., 235.);
+    click(825., 253.);
     assert_eq!(window.get_tone(), 0.);
     assert_eq!(window.get_pitch(), 0.);
     assert_eq!(window.get_spread(), 45.);
@@ -347,6 +359,5 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
 
     set_pack_model(&window, &[]);
     window.set_current_pack(0);
-    window.set_status("No packs loaded".into());
     render(920, 640);
 }

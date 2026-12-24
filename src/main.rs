@@ -83,9 +83,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     engine.set_mouse_pack(loaded.get(mouse));
     hooks::start(engine.clone());
 
-    window.set_status(initial_status(loaded.len()).into());
     if let Some(err) = autostart_error {
-        window.set_status(format!("Startup setting failed: {err}").into());
+        window.invoke_notify(format!("Startup setting failed: {err}").into());
     }
 
     let packs = Rc::new(RefCell::new(loaded));
@@ -111,12 +110,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return;
             };
             if !window.get_connected() {
-                window.set_status("Waiting for an audio output".into());
+                window.invoke_notify("Waiting for an audio output".into());
                 return;
             }
-            match engine.preview_mouse(button as usize, up) {
-                Ok(()) => window.set_status("Previewed mouse sound".into()),
-                Err(err) => window.set_status(err.into()),
+            if let Err(err) = engine.preview_mouse(button as usize, up) {
+                window.invoke_notify(err.into());
             }
         }
     });
@@ -185,26 +183,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     window.on_preview({
         let weak = weak.clone();
-        let packs = packs.clone();
         let engine = engine.clone();
         move |key, up| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
             if !window.get_connected() {
-                window.set_status("Waiting for an audio output".into());
+                window.invoke_notify("Waiting for an audio output".into());
                 return;
             }
-            let idx = window.get_current_pack().max(0) as usize;
-            let name = packs
-                .borrow()
-                .get(idx)
-                .map(|pack| pack.manifest.name.clone())
-                .unwrap_or_else(|| "selected pack".to_string());
-
-            match engine.preview(key as u32, up) {
-                Ok(()) => window.set_status(format!("Previewed {name}").into()),
-                Err(err) => window.set_status(err.into()),
+            if let Err(err) = engine.preview(key as u32, up) {
+                window.invoke_notify(err.into());
             }
         }
     });
@@ -235,7 +224,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             show_settings(&window, &config);
             engine.configure(&config);
-            window.set_status(format!("Reloaded {} sounds", reloaded.len()).into());
             *packs.borrow_mut() = reloaded;
         }
     });
@@ -248,7 +236,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .spawn();
             if let Err(err) = result {
                 if let Some(window) = weak.upgrade() {
-                    window.set_status(format!("Could not open packs folder: {err}").into());
+                    window.invoke_notify(format!("Could not open packs folder: {err}").into());
                 }
             }
         }
@@ -274,7 +262,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             if result as isize <= 32 {
                 if let Some(window) = weak.upgrade() {
-                    window.set_status("Could not open github.com/bluwwi/ticky".into());
+                    window.invoke_notify("Could not open github.com/bluwwi/ticky".into());
                 }
             }
         }
@@ -284,13 +272,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let weak = weak.clone();
         move || {
             if let Some(window) = weak.upgrade() {
-                window.set_status("Ticky 0.1.0  \u{b7}  Built with Rust and Slint".into());
+                window.invoke_notify("Ticky 0.1.0  \u{b7}  Built with Rust and Slint".into());
             }
         }
     });
 
     if !has_icon {
-        window.set_status("Tray unavailable. Open Ticky again to restore the window.".into());
+        window.invoke_notify("Tray unavailable. Open Ticky again to restore the window.".into());
     }
     window.on_hide_app({
         let weak = weak.clone();
@@ -344,33 +332,6 @@ fn bind_keyboard(window: &AppWindow, engine: Arc<hooks::Engine>) {
             );
         }
     });
-}
-
-fn initial_status(pack_count: usize) -> String {
-    if pack_count == 0 {
-        "No sound packs found - add a folder with pack.toml to assets/packs".to_string()
-    } else if thockly_running() {
-        "Thockly is running - quit it to avoid double sounds".to_string()
-    } else {
-        format!("{pack_count} sounds available per device")
-    }
-}
-
-fn thockly_running() -> bool {
-    use std::os::windows::process::CommandExt;
-
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-
-    std::process::Command::new("tasklist")
-        .args(["/FI", "IMAGENAME eq Thockly.exe", "/NH"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .map(|output| {
-            String::from_utf8_lossy(&output.stdout)
-                .to_ascii_lowercase()
-                .contains("thockly.exe")
-        })
-        .unwrap_or(false)
 }
 
 fn show_output(window: &AppWindow, state: audio::OutputState) {
@@ -431,8 +392,6 @@ fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
             PackInfo {
                 orange_pack: manifest.id == packs::DEFAULT_PACK,
                 name: manifest.name.as_str().into(),
-                author: manifest.author.as_str().into(),
-                license: manifest.license.as_str().into(),
                 description: manifest.description.as_str().into(),
             }
         })
@@ -508,14 +467,13 @@ fn save_config(window: &AppWindow, engine: &hooks::Engine, config: &mut config::
     if config.autostart != Some(autostart) {
         if let Err(err) = autostart::set_enabled(autostart) {
             window.set_autostart_enabled(!autostart);
-            window.set_status(format!("Startup setting failed: {err}").into());
+            window.invoke_notify(format!("Startup setting failed: {err}").into());
             return;
         }
         config.autostart = Some(autostart);
     }
-    match config.save() {
-        Ok(()) => window.set_status("Settings saved".into()),
-        Err(err) => window.set_status(format!("Save failed: {err}").into()),
+    if let Err(err) = config.save() {
+        window.invoke_notify(format!("Save failed: {err}").into());
     }
 }
 

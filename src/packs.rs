@@ -41,10 +41,6 @@ pub struct PackManifest {
     pub name: String,
     pub bank: Option<String>,
     #[serde(default)]
-    pub author: String,
-    #[serde(default)]
-    pub license: String,
-    #[serde(default)]
     pub description: String,
     #[serde(default)]
     pub sounds: Sounds,
@@ -108,8 +104,6 @@ fn load_effects(dir: PathBuf) -> Vec<Pack> {
                 manifest: PackManifest {
                     id: format!("fx-{}", clip.id),
                     name: clip.name,
-                    author: "Kenney".into(),
-                    license: "CC0".into(),
                     description: format!(
                         "A short {family} sound from Kenney’s Interface Sounds collection."
                     ),

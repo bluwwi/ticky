@@ -606,8 +606,6 @@ component MousePad inherits Rectangle {
 export struct PackInfo {
     orange-pack: bool,
     name: string,
-    author: string,
-    license: string,
     description: string,
 }
 
@@ -661,7 +659,20 @@ export component AppWindow inherits Window {
     in-out property <bool> sound-enabled: true;
     in-out property <bool> muted: false;
     in-out property <bool> autostart-enabled: false;
-    in-out property <string> status: "Ready";
+    private property <string> notice;
+    public function notify(message: string) {
+        root.notice = message;
+        dismiss.running = true;
+        dismiss.restart();
+    }
+    dismiss := Timer {
+        interval: 4s;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.notice = "";
+        }
+    }
 
     callback select-pack(int);
     callback select-output(int, string);
@@ -1024,32 +1035,24 @@ export component AppWindow inherits Window {
                 changed => { root.adjust(); }
                 save => { root.apply(); }
             }
-            HorizontalLayout {
-                height: 19px;
-                spacing: 8px;
-                Rectangle {
-                    width: 7px;
-                    cross-axis-self-alignment: center;
-                    height: 7px;
-                    border-radius: 4px;
-                    background: root.live && root.connected && root.has-pack ? Theme.orange : #999999;
-                }
-                Text {
-                    text: root.status;
-                    font-size: 12px;
-                    color: #aaa;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    overflow: elide;
-                }
-                if root.has-pack: Text {
-                    text: root.pack.license != "" ? root.pack.license : root.pack.author;
-                    font-size: 12px;
-                    color: #aaa;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-            }
+        }
+    }
+
+    if root.notice != "": Rectangle {
+        y: 12px;
+        width: min(root.width - 48px, message.preferred-width + 32px);
+        height: message.preferred-height + 20px;
+        background: #222;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: #595959;
+        message := Text {
+            width: parent.width - 32px;
+            text: root.notice;
+            font-size: 14px;
+            color: Theme.text;
+            wrap: word-wrap;
+            horizontal-alignment: center;
         }
     }
 }
