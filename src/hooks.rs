@@ -9,13 +9,13 @@ use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetMessageW, GetSystemMetrics, GetWindowThreadProcessId,
-    SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WindowFromPoint, HC_ACTION,
-    KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, LLMHF_INJECTED, MSG, MSLLHOOKSTRUCT,
-    SM_CXVIRTUALSCREEN, SM_XVIRTUALSCREEN, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_KEYUP,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEHWHEEL, WM_MOUSEWHEEL,
-    WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_XBUTTONDOWN, WM_XBUTTONUP,
-    XBUTTON1,
+    CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetSystemMetrics,
+    GetWindowThreadProcessId, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx,
+    WindowFromPoint, HC_ACTION, KBDLLHOOKSTRUCT, LLKHF_EXTENDED, LLKHF_INJECTED, LLMHF_INJECTED,
+    MSG, MSLLHOOKSTRUCT, SM_CXVIRTUALSCREEN, SM_XVIRTUALSCREEN, WH_KEYBOARD_LL, WH_MOUSE_LL,
+    WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+    WM_MOUSEHWHEEL, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    WM_XBUTTONDOWN, WM_XBUTTONUP, XBUTTON1,
 };
 
 static ENGINE: OnceLock<Arc<Engine>> = OnceLock::new();
@@ -177,6 +177,7 @@ fn load_sample(dir: &Path, relative: &str) -> Option<Clip> {
 #[derive(Default)]
 struct Typing {
     held: HashSet<u32>,
+    lit: HashSet<u32>,
     last: HashMap<(u32, bool), Instant>,
     recent: VecDeque<Instant>,
 }
@@ -272,6 +273,45 @@ const STYLES: [(f32, f32, f32); 6] = [
     (-1., -25., 0.55),
 ];
 
+#[derive(Default)]
+struct PreviewClicks {
+    hovered: AtomicUsize,
+    preview_down: AtomicBool,
+}
+
+impl PreviewClicks {
+    fn hover(&self, id: usize, inside: bool) {
+        if inside {
+            self.hovered.store(id, Ordering::Relaxed);
+        } else {
+            // A late leave from a previous key must not clear a new hover.
+            let _ = self
+                .hovered
+                .compare_exchange(id, 0, Ordering::Relaxed, Ordering::Relaxed);
+        }
+    }
+
+    fn handled_by_preview(&self, message: u32, over_ticky: impl FnOnce() -> bool) -> bool {
+        match message {
+            WM_LBUTTONDOWN => {
+                let preview = self.hovered.load(Ordering::Relaxed) != 0 && over_ticky();
+                self.preview_down.store(preview, Ordering::Relaxed);
+                preview
+            }
+            WM_LBUTTONUP => self.preview_down.swap(false, Ordering::Relaxed),
+            _ => false,
+        }
+    }
+}
+
+fn belongs_to_ticky(hwnd: windows::Win32::Foundation::HWND) -> bool {
+    let mut pid = 0;
+    unsafe {
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    }
+    pid == std::process::id()
+}
+
 pub struct Engine {
     enabled: AtomicBool,
     settings: RwLock<(Playback, Tuning)>,
@@ -283,10 +323,15 @@ pub struct Engine {
     pointer_settings: RwLock<(Playback, Tuning)>,
     pointer_cursor: AtomicUsize,
     audio: AudioHandle,
+    preview_clicks: PreviewClicks,
+    animate_key: Box<dyn Fn(u32, bool) + Send + Sync>,
 }
 
 impl Engine {
-    pub fn new(audio: AudioHandle) -> Self {
+    pub fn new(
+        audio: AudioHandle,
+        animate_key: impl Fn(u32, bool) + Send + Sync + 'static,
+    ) -> Self {
         Self {
             enabled: AtomicBool::new(true),
             settings: RwLock::default(),
@@ -298,7 +343,13 @@ impl Engine {
             pointer_settings: RwLock::default(),
             pointer_cursor: AtomicUsize::new(0),
             audio,
+            preview_clicks: PreviewClicks::default(),
+            animate_key: Box::new(animate_key),
         }
+    }
+
+    pub fn preview_hover(&self, id: i32, inside: bool) {
+        self.preview_clicks.hover(id as usize, inside);
     }
 
     pub fn select_output(&self, name: Option<String>) {
@@ -328,7 +379,11 @@ impl Engine {
     pub fn set_pack(&self, pack: Option<&Pack>) {
         let samples = pack.map(SampleSet::from_pack).unwrap_or_default();
         *self.samples.write().unwrap() = samples;
-        *self.typing.lock().unwrap() = Typing::default();
+        let mut typing = self.typing.lock().unwrap();
+        for key in typing.lit.drain() {
+            (self.animate_key)(key, false);
+        }
+        *typing = Typing::default();
     }
 
     pub fn set_mouse_pack(&self, pack: Option<&Pack>) {
@@ -370,14 +425,22 @@ impl Engine {
         }
     }
 
-    fn on_key(&self, vk: u32, down: bool) {
+    fn on_key(&self, vk: u32, down: bool, focused: bool) {
         let (playback, tuning) = *self.settings.read().unwrap();
         let mut typing = self.typing.lock().unwrap();
-        if !typing.transition(vk, down)
-            || !self.is_active()
-            || !playback.keyboard
-            || (!down && !playback.releases)
-        {
+        if !typing.transition(vk, down) {
+            return;
+        }
+        // Only animate typing in Ticky. Playback remains global in every window.
+        let animate = if down {
+            focused && typing.lit.insert(vk)
+        } else {
+            typing.lit.remove(&vk)
+        };
+        if animate {
+            (self.animate_key)(vk, down);
+        }
+        if !self.is_active() || !playback.keyboard || (!down && !playback.releases) {
             return;
         }
         let Some((gain, burst)) = typing.dynamics(vk, !down, Instant::now(), tuning.smoothing)
@@ -561,7 +624,11 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
                     } else {
                         info.vkCode
                     };
-                    engine.on_key(vk, down);
+                    engine.on_key(
+                        vk,
+                        down,
+                        down && belongs_to_ticky(unsafe { GetForegroundWindow() }),
+                    );
                 }
             }
         }
@@ -576,14 +643,12 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
         if info.flags & LLMHF_INJECTED == 0
             && wparam.0 as u32 != windows::Win32::UI::WindowsAndMessaging::WM_MOUSEMOVE
         {
-            // Ticky's preview controls already play their own sounds.
-            let mut pid = 0;
-            unsafe {
-                GetWindowThreadProcessId(WindowFromPoint(info.pt), Some(&mut pid));
-            }
-            if pid != std::process::id() {
-                if let Some(engine) = ENGINE.get() {
-                    engine.on_mouse(wparam.0 as u32, info.mouseData, info.pt.x);
+            if let Some(engine) = ENGINE.get() {
+                let message = wparam.0 as u32;
+                if !engine.preview_clicks.handled_by_preview(message, || {
+                    belongs_to_ticky(unsafe { WindowFromPoint(info.pt) })
+                }) {
+                    engine.on_mouse(message, info.mouseData, info.pt.x);
                 }
             }
         }
@@ -595,6 +660,55 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_playback_works_in_both_focus_states_and_respects_mute() {
+        let (audio, played) = AudioHandle::test_output();
+        let animations = Arc::new(Mutex::new(Vec::new()));
+        let received = animations.clone();
+        let engine = Engine::new(audio, move |key, pressed| {
+            received.lock().unwrap().push((key, pressed));
+        });
+        let packs = crate::packs::load_packs();
+        engine.set_pack(packs.first());
+        engine.set_mouse_pack(packs.first());
+        let mut config = Config::default();
+        config.playback.releases = false;
+        engine.configure(&config);
+        for (key, focused) in [(65, true), (66, false)] {
+            engine.on_key(key, true, focused);
+            assert!(played());
+            engine.on_key(key, false, false);
+            assert!(!played());
+            engine.on_mouse(WM_LBUTTONDOWN, 0, 100);
+            assert!(played());
+        }
+        assert_eq!(*animations.lock().unwrap(), [(65, true), (65, false)]);
+        engine.on_mouse(WM_MOUSEWHEEL, 120 << 16, 100);
+        assert!(played());
+        config.muted = true;
+        engine.configure(&config);
+        engine.on_mouse(WM_LBUTTONDOWN, 0, 100);
+        engine.on_key(67, true, true);
+        assert!(!played());
+    }
+
+    #[test]
+    fn only_preview_left_clicks_bypass_the_global_mouse_sound() {
+        let clicks = PreviewClicks::default();
+        assert!(!clicks.handled_by_preview(WM_LBUTTONDOWN, || true));
+        assert!(!clicks.handled_by_preview(WM_LBUTTONUP, || true));
+        clicks.hover(65, true);
+        clicks.hover(66, true);
+        clicks.hover(65, false);
+        assert!(!clicks.handled_by_preview(WM_LBUTTONDOWN, || false));
+        assert!(!clicks.handled_by_preview(WM_MOUSEWHEEL, || true));
+        assert!(!clicks.handled_by_preview(WM_RBUTTONDOWN, || true));
+        assert!(clicks.handled_by_preview(WM_LBUTTONDOWN, || true));
+        clicks.hover(66, false);
+        assert!(clicks.handled_by_preview(WM_LBUTTONUP, || false));
+        assert!(!clicks.handled_by_preview(WM_LBUTTONDOWN, || true));
+    }
 
     #[test]
     fn rejects_auto_repeat_or_orphan_releases() {

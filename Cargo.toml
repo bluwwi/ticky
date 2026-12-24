@@ -6,7 +6,17 @@ rust-version = "1.85"
 description = "Custom keyboard and mouse sounds for Windows"
 
 [dependencies]
-slint = "1"
+slint = { version = "1", features = ["raw-window-handle-06"] }
+raw-window-handle = "0.6"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
 windows-core = "0.62"

@@ -4113,6 +4113,7 @@ dependencies = [
  "i-slint-renderer-software",
  "once_cell",
  "pin-weak",
+ "raw-window-handle",
  "slint-macros",
  "vtable",
 ]
@@ -4476,12 +4477,14 @@ dependencies = [
 name = "ticky"
 version = "0.1.0"
 dependencies = [
+ "raw-window-handle",
  "rodio",
  "serde",
  "slint",
  "toml 0.8.23",
  "windows 0.62.2",
  "windows-core 0.62.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

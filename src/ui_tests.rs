@@ -48,6 +48,15 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         let shot = window.window().take_snapshot().unwrap();
         assert_eq!((shot.width(), shot.height()), (w, h));
     };
+    for page in [0, 1, 2] {
+        window.set_page(page);
+        render(1140, 790);
+        render(800, 710);
+    }
+    window.set_editing_mouse(true);
+    window.set_page(0);
+    render(1140, 790);
+    window.set_editing_mouse(false);
     for page in [1, 2, 0] {
         window.set_page(page);
         render(910, 758);
@@ -60,6 +69,24 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         screen.dispatch_event(WindowEvent::PointerPressed { position, button });
         screen.dispatch_event(WindowEvent::PointerReleased { position, button });
     };
+    // Only a control with its own preview should suppress a normal left click.
+    let hover = Rc::new(std::cell::Cell::new(false));
+    let observed = hover.clone();
+    window
+        .global::<PreviewArea>()
+        .on_hover(move |_, inside| observed.set(inside));
+    for (x, y, inside) in [
+        (290., 452., true),
+        (110., 554., false),
+        (820., 141., true),
+        (110., 554., false),
+    ] {
+        screen.dispatch_event(WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(x, y),
+        });
+        slint::platform::update_timers_and_animations();
+        assert_eq!(hover.get(), inside);
+    }
     // Drag beyond the track to exercise the upper stop, then check playback gain.
     {
         use slint::platform::{PointerEventButton, WindowEvent};
@@ -85,22 +112,22 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     window.on_preview(move |key, up| events.borrow_mut().push((key, up)));
     let mut expected = Vec::new();
     for (x, y, code) in [
-        (290., 468., 32),
-        (542., 395., 13),
-        (547., 323., 8),
-        (651., 324., 36),
-        (687., 324., 33),
-        (687., 360., 34),
-        (741., 359., 103),
-        (847., 448., 269),
-        (313., 324., 55),
-        (615., 360., 46),
-        (62., 273., 27),
+        (290., 452., 32),
+        (539., 360., 13),
+        (546., 275., 8),
+        (653., 275., 36),
+        (690., 275., 33),
+        (690., 316., 34),
+        (744., 316., 103),
+        (850., 430., 269),
+        (310., 275., 55),
+        (617., 316., 46),
+        (58., 217., 27),
     ] {
         click(x, y);
         expected.extend([(code, false), (code, true)]);
     }
-    click(830., 155.);
+    click(820., 141.);
     expected.push((65, false));
     assert_eq!(*previews.borrow(), expected);
     let weak = window.as_weak();
@@ -109,18 +136,41 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     let events = pointer.clone();
     window.on_preview_mouse(move |button, up| events.borrow_mut().push((button, up)));
     use slint::platform::{Key, WindowEvent};
-    use slint::Model;
     let key = |text: SharedString| {
         screen.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
         screen.dispatch_event(WindowEvent::KeyReleased { text });
     };
+    // The compact header keeps the preview shortcut and the tray action.
+    let hidden = Rc::new(std::cell::Cell::new(false));
+    let observed = hidden.clone();
+    window.on_hide_app(move || observed.set(true));
+    let shortcut = |letter: &str| {
+        screen.dispatch_event(WindowEvent::KeyPressed {
+            text: Key::Control.into(),
+        });
+        key(letter.into());
+        screen.dispatch_event(WindowEvent::KeyReleased {
+            text: Key::Control.into(),
+        });
+    };
+    shortcut("q");
+    assert!(hidden.get());
+    shortcut("p");
+    expected.push((65, false));
+    assert_eq!(*previews.borrow(), expected);
+    click(862., 45.);
+    render(910, 758);
+    key(Key::DownArrow.into());
+    key(Key::Return.into());
+    expected.push((65, false));
+    assert_eq!(*previews.borrow(), expected);
     assert_eq!(window.get_sound_names().row_count(), packs.len());
     let picked = Rc::new(std::cell::Cell::new(None));
     let result = picked.clone();
     window.on_select_pack(move |index| result.set(Some(index)));
     click(532., 155.);
     render(910, 758);
-    click(532., 190.);
+    click(532., 176.);
     assert!(window.get_editing_mouse());
     assert_eq!(picked.take(), Some(1));
     select_sound(&window, &mut config, &packs, 1).unwrap();
@@ -131,9 +181,9 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     window.set_pitch(-4.);
     read_settings(&window, &mut config);
     render(910, 758);
-    click(830., 155.);
-    click(306., 325.);
-    click(537., 406.);
+    click(820., 141.);
+    click(280., 291.);
+    click(545., 382.);
     assert_eq!(
         *pointer.borrow(),
         [(0, false), (0, false), (0, true), (5, false)]
@@ -161,25 +211,42 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     key(Key::Escape.into());
     assert_eq!(picked.take(), None);
     // Switching the preview via the labels preserves both select values.
-    click(451., 122.);
+    click(451., 101.);
     assert!(window.get_editing_mouse());
-    click(80., 122.);
+    click(80., 101.);
     assert!(!window.get_editing_mouse());
     assert_eq!(
         (window.get_current_pack(), window.get_current_mouse()),
         (0, 1)
     );
-    click(868., 77.);
+    click(815., 45.);
     assert!(window.get_muted());
-    click(868., 77.);
+    click(815., 45.);
     assert!(!window.get_muted());
-    click(754., 206.);
+    click(566., 45.);
     assert_eq!(window.get_page(), 2);
-    click(110., 382.);
+    click(110., 343.);
     assert!(!window.get_mouse_on());
     assert!(window.get_scroll_on());
-    click(455., 206.);
+    click(455., 45.);
     assert_eq!(window.get_page(), 1);
+    render(910, 758);
+    let tune = |y, edge: Key| {
+        click(491., y);
+        key(edge.into());
+    };
+    tune(294., Key::Home);
+    assert_eq!(window.get_tone(), -100.);
+    tune(360., Key::End);
+    assert_eq!(window.get_pitch(), 12.);
+    tune(426., Key::Home);
+    assert_eq!(window.get_spread(), 0.);
+    key(Key::RightArrow.into());
+    assert_eq!(window.get_spread(), 1.);
+    click(825., 235.);
+    assert_eq!(window.get_tone(), 0.);
+    assert_eq!(window.get_pitch(), 0.);
+    assert_eq!(window.get_spread(), 45.);
     window.set_pitch(3.);
     window.set_volume(64.);
     read_settings(&window, &mut config);

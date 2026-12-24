@@ -21,7 +21,16 @@ component Penguin inherits Rectangle {
     }
 }
 
+// Track only controls that supply their own preview for a left click.
+export global PreviewArea {
+    callback hover(int, bool);
+}
+
 component Control inherits Rectangle {
+    in property <int> preview-id;
+    changed hovered => {
+        if root.preview-id != 0 { PreviewArea.hover(root.preview-id, root.hovered); }
+    }
     in property <string> label;
     in property <bool> enabled: true;
     out property <bool> hovered: touch.has-hover && root.enabled;
@@ -97,6 +106,8 @@ component SwitchRow inherits Control {
 
 component Keycap inherits Rectangle {
     in property <string> legend;
+    in property <int> code;
+    in property <bool> held;
     in property <bool> compact;
     in property <bool> numpad;
     accessible-role: button;
@@ -106,24 +117,46 @@ component Keycap inherits Rectangle {
     in property <color> tint;
     in property <bool> interactive: true;
     callback hit(bool);
-    property <bool> pressed: touch.pressed && touch.has-hover;
+    property <bool> pressed: root.held || (touch.pressed && touch.has-hover);
     property <color> face: root.pressed ? Theme.orange : touch.has-hover && root.interactive ? root.tint.brighter(32%) : root.tint;
+    // The socket stays put while the cap travels down into it.
+    property <length> depth: clamp(self.height * 0.21, 6px, 9px);
+    property <length> travel: root.pressed ? root.depth - 1px : 0px;
+    animate travel { duration: 58ms; easing: ease-out; }
 
-    border-radius: 6px;
-    background: root.tint.darker(44%);
+    border-radius: 7px;
+    background: #030303;
     Rectangle {
-        x: 1px;
-        y: root.pressed ? 3px : 0px;
-        width: parent.width - 2px;
-        height: parent.height - 4px;
+        y: root.travel + 1px;
+        width: parent.width;
+        height: parent.height - root.travel - 1px;
+        border-radius: 6px;
+        background: @linear-gradient(90deg, root.face.darker(26%), root.face.darker(4%) 10%, root.face.darker(36%) 92%, root.face.darker(55%));
+        Rectangle {
+            x: 4px; width: parent.width - 8px;
+            y: parent.height - self.height;
+            height: max(1px, root.depth - root.travel);
+            background: @linear-gradient(180deg, root.face.darker(12%), root.face.darker(51%));
+            border-radius: 2px;
+        }
+    }
+    Rectangle {
+        y: root.travel;
+        width: parent.width - 4px;
+        height: parent.height - root.depth;
         border-radius: 5px;
-        border-color: root.face.brighter(13%);
+        background: @linear-gradient(160deg, root.face.brighter(22%), root.face 50%, root.face.darker(11%));
         border-width: 1px;
-        background: @linear-gradient(180deg, root.face, root.face.darker(7%));
-        animate y { duration: 60ms; }
+        border-color: @linear-gradient(180deg, root.face.brighter(43%), root.face.brighter(6%) 65%, root.face.darker(22%));
+        Rectangle {
+            width: parent.width - 5px;
+            height: parent.height - 4px;
+            border-radius: 4px;
+            background: @linear-gradient(175deg, #0002, #0000 48%, #ffffff0b);
+        }
         Text {
             text: root.legend;
-            font-size: root.compact ? (parent.width < 28px ? 8px : 9px) : 11px;
+            font-size: root.compact ? (parent.width < 28px ? 8px : 10px) : (parent.width < 32px ? 10px : 12px);
             font-weight: 750;
             color: Theme.text;
             horizontal-alignment: center;
@@ -132,6 +165,7 @@ component Keycap inherits Rectangle {
     }
     touch := TouchArea {
         enabled: root.interactive;
+        changed has-hover => { PreviewArea.hover(root.code, self.has-hover); }
         mouse-cursor: pointer;
         pointer-event(event) => {
             if event.button == PointerEventButton.left {
@@ -144,6 +178,7 @@ component Keycap inherits Rectangle {
 
 export struct KeyInfo {
     code: int,
+    held: bool,
     legend: string,
     left: float,
     top: float,
@@ -155,35 +190,44 @@ component Keyboard inherits Rectangle {
     in property <bool> enabled;
     in property <[KeyInfo]> keys;
     callback preview(int, bool);
-    border-radius: 20px;
-    border-width: 1px;
-    border-color: #3c241d;
-    background: @linear-gradient(150deg, #2f130a, #110e0c 51%, #211008);
 
+
+    Rectangle {
+        y: board.y + 9px;
+        width: board.width;
+        height: board.height;
+        border-radius: 15px;
+        background: @linear-gradient(90deg, #222, #48413e 4%, #2b2725 49%, #161412 96%, #080808);
+        border-width: 1px;
+        border-color: #181411;
+        drop-shadow-blur: 10px;
+        drop-shadow-offset-y: 5px;
+        drop-shadow-color: #0009;
+    }
     board := Rectangle {
-        width: min(1020px, parent.width - 24px);
-        height: min(300px, parent.height - 24px);
+        width: min(1260px, parent.width);
+        height: min(348px, parent.height - 26px);
+        y: (parent.height - self.height) / 2 - 4px;
         property <length> unit-x: (self.width - 16px) / 23;
         property <length> unit-y: (self.height - 16px) / 6.35;
         border-radius: 13px;
-        background: #060606;
+        background: @linear-gradient(163deg, #1c1a19, #0a0909 62%, #151312);
         border-width: 1px;
-        border-color: #494039;
-        drop-shadow-blur: 14px;
-        drop-shadow-offset-y: 7px;
-        drop-shadow-color: #0006;
+        border-color: @linear-gradient(180deg, #554f4c, #3d3936 60%, #494541);
         for key in root.keys: Keycap {
             x: 9px + key.left * board.unit-x;
             y: 9px + key.top * board.unit-y;
             width: key.span * board.unit-x - 2px;
             height: key.rows * board.unit-y - 2px;
+            code: key.code;
+            held: key.held;
             legend: key.legend;
             interactive: root.enabled;
             numpad: key.left >= 19;
             compact: (key.left >= 15.5 && key.left < 19 && key.top < 3)
                 || key.code == 8 || key.code == 93 || key.code == 269 || key.code == 144;
             tint: key.code == 27 || key.code == 13 || key.code == 32 || key.code == 269 ? Theme.orange
-                : key.top == 0 || key.left == 0 || key.span > 1 || (key.left >= 15.5 && key.left < 19) ? #262626 : #383838;
+                : key.top == 0 || key.left == 0 || key.span > 1 || (key.left >= 15.5 && key.left < 19) ? #303033 : #454547;
             hit(up) => { root.preview(key.code, up); }
         }
     }
@@ -191,26 +235,32 @@ component Keyboard inherits Rectangle {
 
 component Adjustment inherits HorizontalLayout {
     in property <string> label;
+    in property <string> symbol;
     in property <float> minimum: 0;
     in property <float> maximum: 100;
     in property <string> unit: "%";
     in-out property <float> value;
+    in property <bool> volume;
     callback changed();
     callback save();
-    height: 40px;
-    spacing: 12px;
+    height: root.volume ? 56px : 50px;
+    spacing: 18px;
     Text {
         text: root.label;
         color: Theme.text;
-        font-size: 14px;
-        font-weight: 600;
-        width: 106px;
+        font-size: 15px;
+        font-weight: 650;
+        width: 138px;
         vertical-alignment: center;
     }
-    Rectangle {
+    track := Rectangle {
         horizontal-stretch: 1;
-        min-width: 96px;
-        // Keep the standard slider for input, keyboard navigation and accessibility.
+        min-width: 110px;
+        property <float> level: clamp((root.value - root.minimum) / (root.maximum - root.minimum), 0, 1);
+        animate level { duration: 80ms; easing: ease-out; }
+        border-radius: self.height / 2;
+        background: #262626;
+        // The native input handles dragging, keyboard steps and assistive technology.
         slider := Slider {
             width: 100%;
             height: 100%;
@@ -223,35 +273,108 @@ component Adjustment inherits HorizontalLayout {
             changed(_) => { root.changed(); }
             released(_) => { root.save(); }
         }
+        // A capsule at either end keeps the fill rounded, including at low levels.
         Rectangle {
-            width: parent.width - 20px;
-            height: 6px;
-            border-radius: 3px;
-            background: #383838;
-            track := Rectangle {
-                x: 0;
-                width: parent.width * clamp((root.value - root.minimum) / (root.maximum - root.minimum), 0, 1);
-                border-radius: 3px;
-                background: Theme.orange;
+            x: 0;
+            width: parent.height + (parent.width - parent.height) * track.level;
+            border-radius: parent.height / 2;
+            background: root.value <= root.minimum ? transparent : Theme.orange;
+            animate background { duration: 90ms; }
+            if self.width > self.height + 10px && track.level < 1: Rectangle {
+                x: clamp((track.width - 20px) * track.level + 9px, 43px, parent.width - 14px);
+                width: 3px;
+                height: 18px;
+                border-radius: 1.5px;
+                background: #ffffffcf;
             }
-            Rectangle {
-                x: track.width - self.width / 2;
-                width: 18px; height: 18px;
-                border-radius: 9px;
-                background: Theme.text;
-                border-color: Theme.orange;
-                border-width: slider.has-focus ? 4px : 2px;
-            }
+        }
+        Path {
+            x: 16px;
+            width: 22px; height: 22px;
+            viewbox-width: 24; viewbox-height: 24;
+            stroke: root.value <= root.minimum ? Theme.text : #15100e;
+            stroke-width: 1.9px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            commands: root.symbol;
+        }
+        if (root.minimum < 0 || root.volume) && abs(track.level - 0.5) > 0.035: Rectangle {
+            width: 2px;
+            height: 9px;
+            border-radius: 1px;
+            background: track.level >= 0.5 ? #0006 : #fff5;
+        }
+        if slider.has-focus: Rectangle {
+            width: parent.width + 6px;
+            height: parent.height + 6px;
+            border-radius: self.height / 2;
+            border-width: 1px;
+            border-color: #ffffff99;
         }
     }
     Text {
-        text: round(root.value) + root.unit;
-        width: 62px;
-        font-size: 14px;
-        font-weight: 700;
+        text: (root.minimum < 0 && round(root.value) > 0 ? "+" : "") + round(root.value) + root.unit;
+        width: 68px;
+        font-size: root.volume ? 19px : 16px;
+        font-weight: 750;
         color: Theme.text;
         vertical-alignment: center;
         horizontal-alignment: right;
+    }
+}
+
+component SelectField inherits Rectangle {
+    in property <string> label;
+    in property <[string]> model;
+    in property <bool> enabled: true;
+    in-out property <int> current-index;
+    callback selected(string);
+    height: 42px;
+    horizontal-stretch: 1;
+    min-width: 162px;
+    forward-focus: input;
+    clip: true;
+    border-radius: 10px;
+    input := ComboBox {
+        width: 100%;
+        height: 100%;
+        enabled: root.enabled;
+        accessible-label: root.label;
+        model: root.model;
+        current-index <=> root.current-index;
+        selected(name) => { root.selected(name); }
+    }
+    Rectangle {
+        background: #191919;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.orange : #303030;
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 8px;
+            Text {
+                text: root.model.length > 0 ? input.current-value : "Unavailable";
+                font-size: 14px;
+                font-weight: 600;
+                color: root.enabled ? Theme.text : Theme.secondary;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            Path {
+                width: 12px;
+                height: 8px;
+                cross-axis-self-alignment: center;
+                viewbox-width: 12;
+                viewbox-height: 8;
+                stroke: Theme.secondary;
+                stroke-width: 1.6px;
+                stroke-line-cap: round;
+                commands: "M1 1.5 L6 6.5 L11 1.5";
+            }
+        }
     }
 }
 
@@ -259,12 +382,11 @@ component StylePicker inherits VerticalLayout {
     in property <string> label;
     in-out property <int> index;
     callback save();
-    height: 64px;
+    height: 70px;
     spacing: 7px;
-    Text { text: root.label; color: Theme.secondary; font-size: 12px; }
-    ComboBox {
-        accessible-label: root.label;
-        height: 36px;
+    Text { text: root.label; color: Theme.secondary; font-size: 13px; }
+    SelectField {
+        label: root.label;
         model: ["Natural", "Bright", "Deep", "Warm", "Sharp", "Quiet"];
         current-index <=> root.index;
         selected(_) => { root.save(); }
@@ -279,7 +401,7 @@ component SoundSelect inherits VerticalLayout {
     private property <string> device: root.mouse ? "Mouse" : "Keyboard";
     callback activate();
     callback pick(int);
-    spacing: 4px;
+    spacing: 8px;
     horizontal-stretch: 1;
     Control {
         label: "Preview and tune " + root.device;
@@ -305,10 +427,9 @@ component SoundSelect inherits VerticalLayout {
             vertical-alignment: center;
         }
     }
-    ComboBox {
-        accessible-label: root.device + " sound";
+    SelectField {
+        label: root.device + " sound";
         enabled: root.names.length > 0;
-        height: 36px;
         model: root.names;
         current-index <=> root.index;
         selected(_) => {
@@ -322,13 +443,11 @@ component MousePad inherits Rectangle {
     in property <bool> enabled;
     callback preview(int, bool);
 
-    border-radius: 20px;
-    border-width: 1px;
-    border-color: #3c241d;
-    background: @linear-gradient(150deg, #2f130a, #110e0c 51%, #211008);
+    border-radius: 16px;
+    background: #0e0e0e;
     HorizontalLayout {
         alignment: center;
-        spacing: 26px;
+        spacing: 56px;
         Rectangle {
             width: 126px;
             height: 162px;
@@ -363,6 +482,7 @@ component MousePad inherits Rectangle {
                     horizontal-alignment: center;
                 }
                 pad := TouchArea {
+                    changed has-hover => { PreviewArea.hover(300 + i, self.has-hover); }
                     enabled: root.enabled;
                     mouse-cursor: pointer;
                     pointer-event(event) => {
@@ -385,6 +505,7 @@ component MousePad inherits Rectangle {
                     background: #0005;
                 }
                 wheel := TouchArea {
+                    changed has-hover => { PreviewArea.hover(302, self.has-hover); }
                     enabled: root.enabled;
                     mouse-cursor: pointer;
                     clicked => { root.preview(2,false); }
@@ -392,20 +513,22 @@ component MousePad inherits Rectangle {
             }
         }
         VerticalLayout {
-            width: 200px;
+            width: 220px;
             alignment: center;
-            spacing: 7px;
+            spacing: 9px;
             for title[i] in ["Middle click", "Back", "Forward", "Scroll up", "Scroll down"]: Control {
                 label: title;
+                preview-id: 303 + i;
                 enabled: root.enabled;
-                height: 27px;
-                background: self.hovered ? Theme.orange.with-alpha(0.24) : #ffffff10;
+                height: 36px;
+                border-radius: 9px;
+                background: self.down ? #452115 : self.hovered ? #343434 : #222;
                 activate => { root.preview(i+2, false); }
                 Text {
                     text: title;
                     horizontal-alignment: center;
                     vertical-alignment: center;
-                    font-size: 12px;
+                    font-size: 13px;
                     font-weight: 650;
                     color: Theme.text;
                 }
@@ -426,8 +549,8 @@ export component AppWindow inherits Window {
     title: "Ticky";
     icon: Theme.logo;
     default-font-family: "Manrope";
-    preferred-width: 910px;
-    preferred-height: 758px;
+    preferred-width: 1140px;
+    preferred-height: 790px;
     min-width: 800px;
     min-height: 710px;
     background: #000000;
@@ -480,415 +603,395 @@ export component AppWindow inherits Window {
     callback reload-packs();
     callback open-data();
     callback show-about();
-    callback quit-app();
+    callback hide-app();
 
     init => {
         Palette.color-scheme = ColorScheme.dark;
     }
 
-    MenuBar {
-        Menu {
-            title: "File";
-
-            MenuItem {
-                title: "Apply settings";
-                shortcut: @keys(Control + S);
-                activated => { root.apply(); }
-            }
-
-            MenuSeparator {}
-
-            MenuItem {
-                title: "Open packs folder";
-                activated => { root.open-data(); }
-            }
-
-            MenuSeparator {}
-
-            MenuItem {
-                title: "Quit";
-                shortcut: @keys(Control + Q);
-                activated => { root.quit-app(); }
-            }
-        }
-
-        Menu {
-            title: "Sound";
-
-            MenuItem {
-                title: "Preview selected pack";
-                shortcut: @keys(Control + P);
-                activated => { root.play-selected(); }
-            }
-
-            MenuSeparator {}
-
-            MenuItem {
-                title: "Sound enabled";
-                checkable: true;
-                checked <=> root.sound-enabled;
-                activated => { root.apply(); }
-            }
-
-            MenuItem {
-                title: "Mute";
-                checkable: true;
-                checked <=> root.muted;
-                activated => { root.apply(); }
-            }
-        }
-
-        Menu {
-            title: "Packs";
-
-            MenuItem {
-                title: "Reload packs";
-                activated => { root.reload-packs(); }
-            }
-
-            MenuItem {
-                title: "Preview current pack";
-                activated => { root.play-selected(); }
-            }
-        }
-
-        Menu {
-            title: "Help";
-
-            MenuItem {
-                title: "About Ticky";
-                activated => { root.show-about(); }
-            }
-        }
-    }
-
-
     private property <bool> has-pack: root.packs.length > 0;
     private property <bool> live: root.sound-enabled && !root.muted;
-
-    VerticalLayout {
-        padding-left: 24px;
-        padding-right: 24px;
-        padding-top: 16px;
-        padding-bottom: 16px;
-        spacing: 13px;
-        HorizontalLayout {
-            height: 42px;
-            spacing: 11px;
-            Penguin { width: 42px; height: 42px; }
-            Text {
-                text: "Ticky";
-                font-size: 27px;
-                letter-spacing: -1px;
-                font-weight: 800;
-                color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
+    forward-focus: shortcuts;
+    shortcuts := FocusScope {
+        key-pressed(e) => {
+            if e.modifiers.control {
+                if e.text == "s" { root.apply(); return accept; }
+                if e.text == "p" { root.play-selected(); return accept; }
+                if e.text == "q" { root.hide-app(); return accept; }
             }
-            SwitchRow {
-                width: 126px;
-                label: root.live ? "Sounds on" : "Sounds off";
-                checked: root.live;
-                activate => {
-                    root.muted = root.live;
-                    root.sound-enabled = true;
-                    root.apply();
-                }
-            }
+            return reject;
         }
-        HorizontalLayout {
-            height: 62px;
+        VerticalLayout {
+            padding-left: 32px;
+            padding-right: 32px;
+            padding-top: 18px;
+            padding-bottom: 20px;
             spacing: 18px;
-            SoundSelect {
-                mouse: false;
-                active: !root.editing-mouse;
-                names: root.sound-names;
-                index <=> root.current-pack;
-                activate => { root.choose-device(false); root.page = 0; }
-                pick(i) => { root.select-pack(i); }
-            }
-            SoundSelect {
-                mouse: true;
-                active: root.editing-mouse;
-                names: root.sound-names;
-                index <=> root.current-mouse;
-                activate => { root.choose-device(true); root.page = 0; }
-                pick(i) => { root.select-pack(i); }
-            }
-            Control {
-                label: "Preview";
-                enabled: root.has-pack && root.connected;
-                cross-axis-self-alignment: end;
-                width: 112px;
-                height: 36px;
-                border-radius: 20px;
-                background: self.down ? #ad3309 : self.hovered ? Theme.orange : #db410f;
-                opacity: self.enabled ? 1 : 0.45;
-                activate => { root.play-selected(); }
+            Rectangle {
+                height: 54px;
                 HorizontalLayout {
-                    padding-left: 18px;
-                    spacing: 9px;
-                    Path {
-                        width: 11px;
-                        cross-axis-self-alignment: center;
-                        height: 14px;
-                        fill: Theme.text;
-                        commands: "M0 0 L11 7 L0 14 Z";
-                    }
+                    spacing: 10px;
+                    Penguin { width: 38px; height: 38px; cross-axis-self-alignment: center; }
                     Text {
-                        text: "Preview";
-                        font-size: 14px;
+                        text: "Ticky";
+                        font-size: 26px;
+                        letter-spacing: -1px;
                         font-weight: 800;
                         color: Theme.text;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                     }
-                }
-            }
-        }
-        HorizontalLayout {
-            height: 38px;
-            spacing: 6px;
-            for title[i] in ["Playground", "Tuning", "Settings"]: Control {
-                label: title;
-                horizontal-stretch: 1;
-                background: self.hovered ? Theme.raised : transparent;
-                Rectangle {
-                    y: parent.height - self.height;
-                    height: i == root.page ? 3px : 1px;
-                    border-radius: 1px;
-                    background: i == root.page ? Theme.orange : Theme.edge;
-                }
-                activate => { root.page = i; }
-                Text {
-                    text: title;
-                    color: i == root.page ? Theme.text : Theme.secondary;
-                    font-size: 13px;
-                    font-weight: 700;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-            }
-        }
-        Rectangle {
-            vertical-stretch: 1;
-            min-height: 300px;
-            if root.page == 0: VerticalLayout {
-                width: 100%;
-                height: 100%;
-                spacing: 10px;
-                Rectangle {
-                    min-height: 220px;
-                    vertical-stretch: 1;
-                    if root.editing-mouse: MousePad {
-                        x: 0; y: 0;
-                        width: 100%;
-                        height: 100%;
-                        enabled: root.connected && root.has-pack;
-                        preview(button,up) => { root.preview-mouse(button,up); }
-                    }
-                    if !root.editing-mouse: Keyboard {
-                        x: 0; y: 0;
-                        width: 100%;
-                        height: 100%;
-                        keys: root.keys;
-                        enabled: root.connected && root.has-pack;
-                        preview(key, up) => { root.preview(key, up); }
-                    }
-                }
-                Text {
-                    text: !root.has-pack ? "Open the packs folder, add a pack with a pack.toml file, then reload."
-                        : root.pack.orange-pack ? (root.editing-mouse ? "A crisp mechanical click with a short, clean release." : "A soft, rounded thock with a deeper spacebar sound.")
-                        : root.pack.description;
-                    wrap: word-wrap;
-                    height: 36px;
-                    font-size: 13px;
-                    color: Theme.secondary;
-                    overflow: elide;
-                }
-                Rectangle { height: 1px; background: Theme.edge; }
-                HorizontalLayout {
-                    height: 56px;
-                    spacing: 16px;
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: 5px;
-                        horizontal-stretch: 1;
-                        Text { text: "Audio output"; font-size: 14px; font-weight: 650; color: Theme.text; }
-                        Text {
-                            text: (root.fallback && root.connected ? "Fallback · " : "") + root.output-name;
-                            wrap: word-wrap;
-                            color: root.connected && !root.fallback ? Theme.secondary : Theme.orange;
-                            font-size: 12px;
-                            overflow: elide;
-                        }
-                    }
-                    device := ComboBox {
-                        width: 222px;
-                        height: 38px;
+                    SwitchRow {
+                        width: 124px;
+                        label: root.live ? "Sounds on" : "Sounds off";
+                        checked: root.live;
                         cross-axis-self-alignment: center;
-                        accessible-label: "Audio output";
-                        model: root.output-devices;
-                        current-index <=> root.output-device-index;
-                        selected(name) => { root.select-output(device.current-index, name); }
-                    }
-                }
-            }
-            if root.page == 1: VerticalLayout {
-                spacing: 10px;
-                alignment: center;
-                HorizontalLayout {
-                    height: 38px;
-                    Text {
-                        text: (root.editing-mouse ? "Mouse" : "Keyboard") + "  /  " + root.pack.name;
-                        color: Theme.secondary;
-                        font-size: 13px;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        horizontal-stretch: 1;
-                    }
-                    Control {
-                        width: 102px;
-                        label: "Reset tuning";
                         activate => {
-                            root.tone = 0; root.pitch = 0;
-                            root.spread = 45; root.smoothing = true;
+                            root.muted = root.live;
+                            root.sound-enabled = true;
                             root.apply();
                         }
+                    }
+                    Control {
+                        width: 32px;
+                        height: 36px;
+                        cross-axis-self-alignment: center;
+                        label: "More options";
+                        activate => { more.show({x: 0px, y: self.height}); }
+                        for n in 3: Rectangle {
+                            width: 3px; height: 3px;
+                            border-radius: 1.5px;
+                            y: 10px + 7px * n;
+                            background: Theme.text;
+                        }
+                        more := ContextMenuArea {
+                            Menu {
+                                MenuItem { title: "Preview sound"; activated => { root.play-selected(); } }
+                                MenuItem { title: "Save settings"; activated => { root.apply(); } }
+                                MenuSeparator {}
+                                MenuItem { title: "Open packs folder"; activated => { root.open-data(); } }
+                                MenuItem { title: "Reload packs"; activated => { root.reload-packs(); } }
+                                MenuSeparator {}
+                                MenuItem { title: "About Ticky"; activated => { root.show-about(); } }
+                                MenuItem { title: "Hide to tray"; activated => { root.hide-app(); } }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    width: 330px;
+                    height: 44px;
+                    spacing: 4px;
+                    for title[i] in ["Sounds", "Tuning", "Settings"]: Control {
+                        label: title;
+                        horizontal-stretch: 1;
+                        background: self.hovered ? Theme.raised : transparent;
+                        activate => { root.page = i; }
                         Text {
-                            text: "Reset tuning";
-                            color: Theme.text;
-                            font-weight: 650;
-                            font-size: 13px;
+                            text: title;
+                            color: i == root.page ? Theme.text : #aaa;
+                            font-size: 15px;
+                            font-weight: i == root.page ? 750 : 600;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }
+                        if i == root.page: Rectangle {
+                            width: 26px;
+                            y: parent.height - 3px;
+                            height: 3px;
+                            border-radius: 1.5px;
+                            background: Theme.orange;
+                        }
                     }
                 }
-                Adjustment {
-                    label: "Tone";
-                    value <=> root.tone;
-                    minimum: -100; unit: "";
-                    changed => { root.adjust(); }
-                    save => { root.apply(); }
+            }
+            HorizontalLayout {
+                height: 72px;
+                spacing: 18px;
+                SoundSelect {
+                    mouse: false;
+                    active: !root.editing-mouse;
+                    names: root.sound-names;
+                    index <=> root.current-pack;
+                    activate => { root.choose-device(false); root.page = 0; }
+                    pick(i) => { root.select-pack(i); }
                 }
-                Adjustment {
-                    label: "Pitch";
-                    value <=> root.pitch;
-                    minimum: -12; maximum: 12; unit: " st";
-                    changed => { root.adjust(); }
-                    save => { root.apply(); }
+                SoundSelect {
+                    mouse: true;
+                    active: root.editing-mouse;
+                    names: root.sound-names;
+                    index <=> root.current-mouse;
+                    activate => { root.choose-device(true); root.page = 0; }
+                    pick(i) => { root.select-pack(i); }
                 }
-                Adjustment {
-                    label: "Stereo width";
-                    value <=> root.spread;
-                    changed => { root.adjust(); }
-                    save => { root.apply(); }
+                Control {
+                    label: "Preview";
+                    preview-id: 310;
+                    enabled: root.has-pack && root.connected;
+                    cross-axis-self-alignment: end;
+                    width: 118px;
+                    height: 42px;
+                    border-radius: 11px;
+                    background: self.down ? #b4360c : self.hovered ? #ff6a3a : Theme.orange;
+                    opacity: self.enabled ? 1 : 0.45;
+                    activate => { root.play-selected(); }
+                    HorizontalLayout {
+                        padding-left: 18px;
+                        spacing: 9px;
+                        Path {
+                            width: 11px;
+                            cross-axis-self-alignment: center;
+                            height: 14px;
+                            fill: #120c09;
+                            commands: "M0 0 L11 7 L0 14 Z";
+                        }
+                        Text {
+                            text: "Preview";
+                            font-size: 14px;
+                            font-weight: 800;
+                            color: #120c09;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                    }
                 }
-                Rectangle { height: 1px; background: Theme.edge; }
-                if !root.editing-mouse: SwitchRow {
-                    label: "Fast typing smoothing";
-                    checked: root.smoothing;
-                    activate => { root.smoothing = !root.smoothing; root.apply(); }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+                min-height: 300px;
+                if root.page == 0: VerticalLayout {
+                    width: 100%;
+                    height: 100%;
+                    spacing: 10px;
+                    Rectangle {
+                        min-height: 220px;
+                        vertical-stretch: 1;
+                        if root.editing-mouse: MousePad {
+                            x: 0; y: 0;
+                            width: 100%;
+                            height: 100%;
+                            enabled: root.connected && root.has-pack;
+                            preview(button,up) => { root.preview-mouse(button,up); }
+                        }
+                        if !root.editing-mouse: Keyboard {
+                            x: 0; y: 0;
+                            width: 100%;
+                            height: 100%;
+                            keys: root.keys;
+                            enabled: root.connected && root.has-pack;
+                            preview(key, up) => { root.preview(key, up); }
+                        }
+                    }
+                    Text {
+                        text: !root.has-pack ? "Open the packs folder, add a pack with a pack.toml file, then reload."
+                            : root.pack.orange-pack ? (root.editing-mouse ? "A crisp mechanical click with a short, clean release." : "A soft, rounded thock with a deeper spacebar sound.")
+                            : root.pack.description;
+                        wrap: word-wrap;
+                        height: 34px;
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        color: #bdbab9;
+                        overflow: elide;
+                    }
+                    HorizontalLayout {
+                        height: 58px;
+                        spacing: 14px;
+                        Path {
+                            width: 24px; height: 24px;
+                            cross-axis-self-alignment: center;
+                            viewbox-width: 24; viewbox-height: 24;
+                            stroke: Theme.secondary;
+                            stroke-width: 1.7px;
+                            stroke-line-cap: round;
+                            commands: "M3 16 V12 A9 9 0 0 1 21 12 V16 M3 14 H6 Q8 14 8 16 V19 Q8 21 6 21 H5 Q3 21 3 19 Z M21 14 H18 Q16 14 16 16 V19 Q16 21 18 21 H19 Q21 21 21 19 Z";
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 5px;
+                            horizontal-stretch: 1;
+                            Text { text: "Audio output"; font-size: 14px; font-weight: 650; color: Theme.text; }
+                            Text {
+                                text: (root.fallback && root.connected ? "Fallback · " : "") + root.output-name;
+                                wrap: word-wrap;
+                                color: root.connected && !root.fallback ? Theme.secondary : Theme.orange;
+                                font-size: 12px;
+                                overflow: elide;
+                            }
+                        }
+                        device := SelectField {
+                            width: 340px;
+                            cross-axis-self-alignment: center;
+                            label: "Audio output";
+                            model: root.output-devices;
+                            current-index <=> root.output-device-index;
+                            selected(name) => { root.select-output(device.current-index, name); }
+                        }
+                    }
+                }
+                if root.page == 1: VerticalLayout {
+                    spacing: 16px;
+                    alignment: center;
+                    HorizontalLayout {
+                        height: 38px;
+                        Text {
+                            text: root.pack.name + (root.editing-mouse ? "  ·  Mouse" : "  ·  Keyboard");
+                            color: Theme.text;
+                            font-size: 18px;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        Control {
+                            width: 102px;
+                            label: "Reset tuning";
+                            activate => {
+                                root.tone = 0; root.pitch = 0;
+                                root.spread = 45; root.smoothing = true;
+                                root.apply();
+                            }
+                            Text {
+                                text: "Reset tuning";
+                                color: Theme.text;
+                                font-weight: 650;
+                                font-size: 13px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                    Adjustment {
+                        label: "Tone";
+                        symbol: "M3 9 V15 M7.5 5 V19 M12 2 V22 M16.5 6 V18 M21 9 V15";
+                        value <=> root.tone;
+                        minimum: -100; unit: "";
+                        changed => { root.adjust(); }
+                        save => { root.apply(); }
+                    }
+                    Adjustment {
+                        label: "Pitch";
+                        symbol: "M10 17.5 A3.5 3.5 0 1 1 3 17.5 A3.5 3.5 0 1 1 10 17.5 M10 17 V5 L20 3 V15.5 A3.5 3.5 0 1 1 13 15.5 A3.5 3.5 0 1 1 20 15.5";
+                        value <=> root.pitch;
+                        minimum: -12; maximum: 12; unit: " st";
+                        changed => { root.adjust(); }
+                        save => { root.apply(); }
+                    }
+                    Adjustment {
+                        label: "Stereo width";
+                        symbol: "M3 12 H9 M7 8 L3 12 L7 16 M21 12 H15 M17 8 L21 12 L17 16 M12 5 V19";
+                        value <=> root.spread;
+                        changed => { root.adjust(); }
+                        save => { root.apply(); }
+                    }
+                    Rectangle { height: 1px; background: Theme.edge; }
+                    if !root.editing-mouse: SwitchRow {
+                        label: "Fast typing smoothing";
+                        checked: root.smoothing;
+                        activate => { root.smoothing = !root.smoothing; root.apply(); }
+                    }
+                    Text {
+                        text: root.editing-mouse ? "Click and scroll styles can be adjusted separately in Settings." : "Reduces overlapping taps and skips releases during rapid typing.";
+                        color: Theme.secondary;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+                if root.page == 2: VerticalLayout {
+                    spacing: 16px;
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 28px;
+                        SwitchRow {
+                            label: "Keyboard";
+                            checked: root.keyboard-on;
+                            activate => { root.keyboard-on = !root.keyboard-on; root.apply(); }
+                        }
+                        SwitchRow {
+                            label: "Release sounds";
+                            checked: root.releases;
+                            activate => { root.releases = !root.releases; root.apply(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        SwitchRow {
+                            label: "Mouse buttons";
+                            checked: root.mouse-on;
+                            activate => { root.mouse-on = !root.mouse-on; root.apply(); }
+                        }
+                        SwitchRow {
+                            label: "Scroll ticks";
+                            checked: root.scroll-on;
+                            activate => { root.scroll-on = !root.scroll-on; root.apply(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        StylePicker {
+                            label: "Click style";
+                            index <=> root.click-style;
+                            save => { root.apply(); }
+                        }
+                        StylePicker {
+                            label: "Scroll style";
+                            index <=> root.scroll-style;
+                            save => { root.apply(); }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.edge; }
+                    HorizontalLayout {
+                        spacing: 28px;
+                        SwitchRow {
+                            label: "Start with Windows";
+                            checked: root.autostart-enabled;
+                            activate => { root.autostart-enabled = !root.autostart-enabled; root.apply(); }
+                        }
+                        SwitchRow {
+                            label: "Start minimized";
+                            checked: root.start-minimized;
+                            activate => { root.start-minimized = !root.start-minimized; root.apply(); }
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.edge; }
+            Adjustment {
+                label: root.editing-mouse ? "Mouse volume" : "Keyboard volume";
+                volume: true;
+                symbol: root.volume <= 0 ? "M3 9 H7 L12 5 V19 L7 15 H3 Z M16 10 L21 15 M21 10 L16 15"
+                    : root.volume <= 65 ? "M3 9 H7 L12 5 V19 L7 15 H3 Z M16 9 Q19 12 16 15"
+                    : "M3 9 H7 L12 5 V19 L7 15 H3 Z M16 9 Q19 12 16 15 M19 5 Q26 12 19 19";
+                maximum: root.volume-limit;
+                value <=> root.volume;
+                changed => { root.adjust(); }
+                save => { root.apply(); }
+            }
+            HorizontalLayout {
+                height: 19px;
+                spacing: 8px;
+                Rectangle {
+                    width: 7px;
+                    cross-axis-self-alignment: center;
+                    height: 7px;
+                    border-radius: 4px;
+                    background: root.live && root.connected && root.has-pack ? Theme.orange : #999999;
                 }
                 Text {
-                    text: root.editing-mouse ? "Click and scroll styles can be adjusted separately in Settings." : "Reduces overlapping taps and skips releases during rapid typing.";
-                    color: Theme.secondary;
+                    text: root.status;
                     font-size: 12px;
-                    wrap: word-wrap;
+                    color: #aaa;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
                 }
-            }
-            if root.page == 2: VerticalLayout {
-                spacing: 16px;
-                alignment: center;
-                HorizontalLayout {
-                    spacing: 28px;
-                    SwitchRow {
-                        label: "Keyboard";
-                        checked: root.keyboard-on;
-                        activate => { root.keyboard-on = !root.keyboard-on; root.apply(); }
-                    }
-                    SwitchRow {
-                        label: "Release sounds";
-                        checked: root.releases;
-                        activate => { root.releases = !root.releases; root.apply(); }
-                    }
+                if root.has-pack: Text {
+                    text: root.pack.license != "" ? root.pack.license : root.pack.author;
+                    font-size: 12px;
+                    color: #aaa;
+                    vertical-alignment: center;
+                    overflow: elide;
                 }
-                HorizontalLayout {
-                    spacing: 28px;
-                    SwitchRow {
-                        label: "Mouse buttons";
-                        checked: root.mouse-on;
-                        activate => { root.mouse-on = !root.mouse-on; root.apply(); }
-                    }
-                    SwitchRow {
-                        label: "Scroll ticks";
-                        checked: root.scroll-on;
-                        activate => { root.scroll-on = !root.scroll-on; root.apply(); }
-                    }
-                }
-                HorizontalLayout {
-                    spacing: 28px;
-                    StylePicker {
-                        label: "Click style";
-                        index <=> root.click-style;
-                        save => { root.apply(); }
-                    }
-                    StylePicker {
-                        label: "Scroll style";
-                        index <=> root.scroll-style;
-                        save => { root.apply(); }
-                    }
-                }
-                Rectangle { height: 1px; background: Theme.edge; }
-                HorizontalLayout {
-                    spacing: 28px;
-                    SwitchRow {
-                        label: "Start with Windows";
-                        checked: root.autostart-enabled;
-                        activate => { root.autostart-enabled = !root.autostart-enabled; root.apply(); }
-                    }
-                    SwitchRow {
-                        label: "Start minimized";
-                        checked: root.start-minimized;
-                        activate => { root.start-minimized = !root.start-minimized; root.apply(); }
-                    }
-                }
-            }
-        }
-        Rectangle { height: 1px; background: Theme.edge; }
-        Adjustment {
-            label: root.editing-mouse ? "Mouse volume" : "Key volume";
-            maximum: root.volume-limit;
-            value <=> root.volume;
-            changed => { root.adjust(); }
-            save => { root.apply(); }
-        }
-        Rectangle { height: 1px; background: Theme.edge; }
-        HorizontalLayout {
-            height: 19px;
-            spacing: 8px;
-            Rectangle {
-                width: 7px;
-                cross-axis-self-alignment: center;
-                height: 7px;
-                border-radius: 4px;
-                background: root.live && root.connected && root.has-pack ? Theme.orange : #999999;
-            }
-            Text {
-                text: root.status;
-                font-size: 12px;
-                color: Theme.secondary;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
-                overflow: elide;
-            }
-            if root.has-pack: Text {
-                text: root.pack.license != "" ? root.pack.license : root.pack.author;
-                font-size: 12px;
-                color: Theme.secondary;
-                vertical-alignment: center;
-                overflow: elide;
             }
         }
     }

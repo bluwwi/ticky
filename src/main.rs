@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![windows_subsystem = "windows"]
 
 mod audio;
 mod autostart;
@@ -8,18 +8,22 @@ mod hooks;
 mod keyboard;
 mod notifications;
 mod packs;
+mod tray;
 
 slint::slint! {
     #[edition = "1.19"]
-    export { AppWindow, PackInfo, KeyInfo } from "app.slint";
+    export { AppWindow, PackInfo, KeyInfo, PreviewArea } from "app.slint";
 }
 
-use slint::{ModelRc, SharedString, VecModel};
+use slint::{Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-fn main() -> Result<(), slint::PlatformError> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(tray) = tray::Tray::acquire()? else {
+        return Ok(());
+    };
     let mut config = config::Config::load();
     let choice_path = config::config_path()
         .parent()
@@ -38,6 +42,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let loaded = packs::load_packs();
 
     let window = AppWindow::new()?;
+    let has_icon = tray.attach(&window);
     window.set_keys(ModelRc::new(VecModel::from(keyboard::layout())));
 
     let active = index_of(&loaded, &config.active_pack);
@@ -57,7 +62,22 @@ fn main() -> Result<(), slint::PlatformError> {
     let audio = audio::AudioHandle::spawn(config.output_override.clone(), move |state| {
         let _ = weak.upgrade_in_event_loop(move |window| show_output(&window, state));
     });
-    let engine = Arc::new(hooks::Engine::new(audio));
+    let weak = window.as_weak();
+    let engine = Arc::new(hooks::Engine::new(audio, move |code, down| {
+        let _ = weak.upgrade_in_event_loop(move |window| {
+            let keys = window.get_keys();
+            if let Some((index, mut key)) =
+                keys.iter().enumerate().find(|(_, k)| k.code == code as i32)
+            {
+                key.held = down;
+                keys.set_row_data(index, key);
+            }
+        });
+    }));
+    window.global::<PreviewArea>().on_hover({
+        let engine = engine.clone();
+        move |id, inside| engine.preview_hover(id, inside)
+    });
     config.autostart = Some(autostart);
     if let Some(pack) = loaded.get(active) {
         config.active_pack.clone_from(&pack.manifest.id);
@@ -252,19 +272,23 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
-    window.on_quit_app({
+    if !has_icon {
+        window.set_status("Tray unavailable. Open Ticky again to restore the window.".into());
+    }
+    window.on_hide_app({
         let weak = weak.clone();
         move || {
             if let Some(window) = weak.upgrade() {
                 let _ = window.hide();
             }
-            let _ = slint::quit_event_loop();
         }
     });
 
-    let result = window.run();
+    window.show()?;
+    let result = slint::run_event_loop_until_quit();
     engine.shutdown_audio();
-    result
+    result?;
+    Ok(())
 }
 
 fn initial_status(pack_count: usize) -> String {

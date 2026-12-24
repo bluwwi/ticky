@@ -18,6 +18,7 @@ pub fn layout() -> Vec<KeyInfo> {
             };
             keys.push(KeyInfo {
                 code,
+                held: false,
                 legend: legend.into(),
                 left: x,
                 top,

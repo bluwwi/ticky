@@ -152,6 +152,15 @@ pub struct OutputState {
 }
 
 impl AudioHandle {
+    #[cfg(test)]
+    pub fn test_output() -> (Self, impl Fn() -> bool) {
+        let (tx, rx) = mpsc::channel();
+        (
+            Self { tx },
+            move || matches!(rx.try_recv(), Ok(AudioCommand::Play(hit)) if hit.gain > 0. && !hit.clip.samples.is_empty()),
+        )
+    }
+
     pub fn spawn(device: Option<String>, report: impl Fn(OutputState) + Send + 'static) -> Self {
         let (tx, rx) = mpsc::channel();
         let events = tx.clone();
