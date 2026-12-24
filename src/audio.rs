@@ -373,6 +373,46 @@ mod tests {
     use super::*;
     use std::path::Path;
 
+    fn test_clip() -> Clip {
+        let wav = include_bytes!("../assets/packs/orange/mouse/right-1.wav");
+        Clip::wav(wav.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn voice_slots_are_released_when_playback_stops() {
+        let voices = Arc::new(());
+        let clip = test_clip();
+        let start = || Voice::start(Hit::new(clip.clone(), 0.35), &voices);
+        let mut active: Vec<_> = (0..10).map(|_| start().unwrap()).collect();
+        assert!(start().is_none());
+        active.pop();
+        assert!(start().is_some());
+    }
+
+    #[test]
+    fn pitch_changes_rate_and_width_controls_stereo_balance() {
+        let clip = test_clip();
+        for pan in [-0.66, 0.0, 0.64] {
+            let mut hit = Hit::new(clip.clone(), 0.35);
+            hit.pitch = 12.;
+            hit.pan = pan;
+            hit.limit_ms = Some(10.);
+            let voice = Voice::start(hit, &Arc::new(())).unwrap();
+            assert_eq!(voice.sample_rate(), clip.rate * 2);
+            let rendered: Vec<_> = voice.collect();
+            assert_eq!(rendered.len(), 2 * (clip.rate as usize * 2 / 100));
+            let mut balance = 0.;
+            for frame in rendered.chunks_exact(2) {
+                balance += frame[1].abs() - frame[0].abs();
+            }
+            if pan == 0.0 {
+                assert!(balance.abs() < 0.001);
+            } else {
+                assert!(balance * pan > 0.0);
+            }
+        }
+    }
+
     #[test]
     fn bundled_packs_have_playable_samples() {
         let id = "orange";

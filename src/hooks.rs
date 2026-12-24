@@ -555,4 +555,43 @@ mod tests {
         assert_eq!(horizontal.accumulated, 0);
         assert!(vertical.tick(0, t + Duration::from_millis(25)).is_none());
     }
+
+    #[test]
+    fn each_board_has_keys_and_audible_pointer_taps() {
+        let packs = crate::packs::load_packs();
+        let mut names = HashSet::new();
+        for pack in &packs {
+            if pack.manifest.bank.is_none() && pack.manifest.id != crate::packs::DEFAULT_PACK {
+                continue;
+            }
+            assert!(names.insert(pack.manifest.name.clone()));
+            let samples = SampleSet::from_pack(pack);
+            for vk in [65, 32, 13, 269, 8] {
+                for up in [false, true] {
+                    let (clips, _) = samples.key_samples(vk, up);
+                    assert!(
+                        !clips.is_empty(),
+                        "missing key {vk} in {}",
+                        pack.manifest.name
+                    );
+                }
+            }
+            for clips in [
+                &samples.mouse_left,
+                &samples.mouse_right,
+                &samples.wheel_up,
+                &samples.wheel_left,
+            ] {
+                assert!(!clips.is_empty());
+                for clip in clips {
+                    assert!(clip
+                        .samples
+                        .iter()
+                        .take(250)
+                        .any(|sample| sample.abs() > 0.01));
+                }
+            }
+        }
+        assert_eq!(names.len(), 13);
+    }
 }
