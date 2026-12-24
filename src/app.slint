@@ -1,5 +1,5 @@
 import "../assets/fonts/Manrope-Variable.ttf";
-import { Palette, ComboBox, Slider } from "std-widgets.slint";
+import { Palette, ScrollView, Slider } from "std-widgets.slint";
 
 global Theme {
     out property <duration> hover-time: 170ms;
@@ -375,57 +375,187 @@ component SelectField inherits Rectangle {
     height: 42px;
     horizontal-stretch: 1;
     min-width: 162px;
-    forward-focus: input;
-    clip: true;
-    border-radius: 10px;
-    hover := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: pointer;
-        input := ComboBox {
-            width: 100%;
-            height: 100%;
-            enabled: root.enabled;
-            accessible-label: root.label;
-            model: root.model;
-            current-index <=> root.current-index;
-            selected(name) => { root.selected(name); }
+    in property <bool> open-above;
+    private property <bool> available: root.enabled && root.model.length > 0;
+    private property <bool> highlighted: popup.is-open || focus.has-focus || touch.has-hover;
+    private property <int> cursor;
+    private property <length> row-height: 36px;
+    private property <int> row-count: min(7, root.model.length);
+    private property <string> value: root.available ? root.model[root.current-index] : "Unavailable";
+
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-enabled: root.available;
+    accessible-expandable: true;
+    accessible-expanded: popup.is-open;
+    accessible-action-expand => { root.open(); }
+    forward-focus: focus;
+
+    function open() {
+        if root.available && !popup.is-open {
+            focus.focus();
+            root.cursor = root.current-index;
+            popup.show();
         }
     }
-    Rectangle {
-        background: hover.has-hover ? #252525 : #191919;
-        border-radius: 10px;
-        border-width: 1px;
-        border-color: input.has-focus ? Theme.orange : hover.has-hover ? #626262 : #303030;
-        animate background, border-color {
-            delay: hover.has-hover ? Theme.hover-delay : 0ms;
-            duration: Theme.hover-time;
-            easing: ease-out;
+    function choose(index: int) {
+        if root.available && index >= 0 && index < root.model.length {
+            root.current-index = index;
+            root.selected(root.model[index]);
         }
-        HorizontalLayout {
-            padding-left: 16px;
-            padding-right: 16px;
-            spacing: 8px;
-            Text {
-                text: root.model.length > 0 ? input.current-value : "Unavailable";
-                font-size: root.sound-picker ? 15px : 14px;
-                font-weight: root.sound-picker ? 750 : 600;
-                color: root.enabled ? Theme.text : Theme.secondary;
-                vertical-alignment: center;
-                overflow: elide;
-                horizontal-stretch: 1;
-                accessible-role: none;
-            }
+    }
+
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: popup.is-open || focus.has-focus ? Theme.orange : touch.has-hover ? #87503b : #393636;
+    background: @linear-gradient(165deg, #222121, #161616);
+    animate border-color { duration: Theme.hover-time; easing: ease-out; }
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: root.highlighted ? #fc54220d : transparent;
+        animate background { duration: Theme.hover-time; easing: ease-out; }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 7px;
+        spacing: 11px;
+        if root.sound-picker: Path {
+            width: 24px; height: 22px;
+            cross-axis-self-alignment: center;
+            viewbox-width: 24; viewbox-height: 22;
+            stroke: root.available ? Theme.orange : #777;
+            stroke-width: 2.4px;
+            stroke-line-cap: round;
+            commands: "M2 9V13 M6 6V16 M10 2V20 M14 8V14 M18 5V17 M22 9V13";
+        }
+        Text {
+            text: root.value;
+            font-size: root.sound-picker ? 15px : 14px;
+            font-weight: root.sound-picker ? 750 : 600;
+            color: root.available ? Theme.text : Theme.secondary;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+        Rectangle {
+            width: 30px; height: 28px;
+            cross-axis-self-alignment: center;
+            border-radius: 8px;
+            background: root.highlighted ? Theme.orange : #343232;
+            animate background { duration: Theme.hover-time; easing: ease-out; }
             Path {
-                width: 12px;
-                height: 8px;
-                cross-axis-self-alignment: center;
-                viewbox-width: 12;
-                viewbox-height: 8;
-                stroke: hover.has-hover || input.has-focus ? Theme.orange : Theme.secondary;
-                animate stroke { duration: Theme.hover-time; easing: ease-out; }
-                stroke-width: 1.6px;
+                width: 12px; height: 8px;
+                viewbox-width: 12; viewbox-height: 8;
+                stroke: root.highlighted ? #110b08 : Theme.text;
+                stroke-width: 1.8px;
                 stroke-line-cap: round;
-                commands: "M1 1.5 L6 6.5 L11 1.5";
+                stroke-line-join: round;
+                commands: popup.is-open ? "M1 6.5 L6 1.5 L11 6.5" : "M1 1.5 L6 6.5 L11 1.5";
+            }
+        }
+    }
+    focus := FocusScope {
+        enabled: root.available;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.open(); return accept; }
+            if e.text == Key.UpArrow { root.choose(root.current-index - 1); return accept; }
+            if e.text == Key.DownArrow { root.choose(root.current-index + 1); return accept; }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.available;
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+        scroll-event(e) => {
+            if !focus.has-focus || abs(e.delta-y) <= 2px { return reject; }
+            root.choose(root.current-index + (e.delta-y < 0px ? 1 : -1));
+            return accept;
+        }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.open-above ? -self.height - 5px : root.height + 5px;
+        width: root.width;
+        height: root.row-count * root.row-height + 12px;
+        close-policy: close-on-click-outside;
+        forward-focus: keys;
+        keys := FocusScope {
+            function move-to(index: int) {
+                root.cursor = clamp(index, 0, root.model.length - 1);
+                list.content-y = clamp(list.content-y, -root.cursor * root.row-height,
+                    (root.row-count - root.cursor - 1) * root.row-height);
+            }
+            key-pressed(e) => {
+                if e.text == Key.Escape { popup.close(); return accept; }
+                if e.text == Key.Return || e.text == " " {
+                    root.choose(root.cursor);
+                    popup.close();
+                    return accept;
+                }
+                if e.text == Key.UpArrow { self.move-to(root.cursor - 1); return accept; }
+                if e.text == Key.DownArrow { self.move-to(root.cursor + 1); return accept; }
+                if e.text == Key.Home { self.move-to(0); return accept; }
+                if e.text == Key.End { self.move-to(root.model.length - 1); return accept; }
+                if e.text == Key.PageUp { self.move-to(root.cursor - root.row-count); return accept; }
+                if e.text == Key.PageDown { self.move-to(root.cursor + root.row-count); return accept; }
+                return reject;
+            }
+            Rectangle {
+                background: #151414;
+                border-color: #51423c;
+                border-width: 1px;
+                border-radius: 12px;
+                list := ScrollView {
+                    x: 6px; y: 6px;
+                    width: parent.width - 12px;
+                    height: parent.height - 12px;
+                    horizontal-scrollbar-policy: always-off;
+                    content-y: -max(0, root.current-index - root.row-count + 1) * root.row-height;
+                    accessible-role: AccessibleRole.list;
+                    VerticalLayout {
+                        alignment: start;
+                        for name[i] in root.model: Rectangle {
+                            height: root.row-height;
+                            border-radius: 7px;
+                            property <bool> chosen: i == root.current-index;
+                            accessible-role: list-item;
+                            accessible-label: name;
+                            accessible-item-index: i;
+                            accessible-item-selectable: true;
+                            accessible-item-selected: self.chosen;
+                            accessible-action-default => { root.choose(i); popup.close(); }
+                            background: self.chosen ? #38221a
+                                : row.has-hover || root.cursor == i ? #333131 : transparent;
+                            animate background { duration: 100ms; }
+                            Text {
+                                x: 12px;
+                                width: parent.width - 46px;
+                                text: name;
+                                color: parent.chosen ? #ff784e : Theme.text;
+                                font-weight: parent.chosen ? 750 : 600;
+                                font-size: 14px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            if self.chosen: Path {
+                                x: parent.width - 34px;
+                                width: 16px; height: 12px;
+                                viewbox-width: 16; viewbox-height: 12;
+                                commands: "M1 6 L6 11 L15 1";
+                                stroke: Theme.orange;
+                                stroke-width: 2px;
+                                stroke-line-cap: round;
+                            }
+                            row := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.choose(i); popup.close(); }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -440,6 +570,7 @@ component StylePicker inherits VerticalLayout {
     Text { text: root.label; color: Theme.secondary; font-size: 13px; }
     SelectField {
         label: root.label;
+        open-above: true;
         model: ["Natural", "Bright", "Deep", "Warm", "Sharp", "Quiet"];
         current-index <=> root.index;
         selected(_) => { root.save(); }

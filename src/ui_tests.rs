@@ -231,10 +231,26 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     let picked = Rc::new(std::cell::Cell::new(None));
     let result = picked.clone();
     window.on_select_pack(move |index| result.set(Some(index)));
-    // The mouse selector now fills the space previously used by Preview.
+    // Navigating a long list scrolls the highlighted row into view without
+    // changing the sound until the user commits a selection.
+    click(130., 141.);
+    render(910, 758);
+    key(Key::End.into());
+    render(910, 758);
+    assert_eq!(picked.take(), None);
+    click(130., 407.);
+    assert_eq!(picked.take(), Some(packs.len() as i32 - 1));
+    click(130., 141.);
+    render(910, 758);
+    key(Key::Home.into());
+    key(Key::PageDown.into());
+    key(Key::PageUp.into());
+    key(Key::Return.into());
+    assert_eq!(picked.take(), Some(0));
+    // Selecting the second row of the mouse list keeps the keyboard selection.
     click(820., 141.);
     render(910, 758);
-    click(820., 176.);
+    click(820., 227.);
     assert!(window.get_editing_mouse());
     assert_eq!(picked.take(), Some(1));
     select_sound(&window, &mut config, &packs, 1).unwrap();
@@ -316,6 +332,13 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     key(Key::DownArrow.into());
     key(Key::Return.into());
     assert_eq!(output.take(), Some(1));
+    // The lower style fields open upward to stay inside a compact window.
+    render(750, 600);
+    click(180., 401.);
+    render(750, 600);
+    click(180., 219.);
+    assert_eq!(window.get_click_style(), 1);
+    render(910, 758);
     click(110., 416.);
     assert!(!window.get_mouse_on());
     assert!(window.get_scroll_on());
