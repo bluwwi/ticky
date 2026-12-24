@@ -140,7 +140,7 @@ component Keycap inherits Rectangle {
     property <bool> hovered: touch.has-hover && root.interactive && !root.pressed;
     property <color> face: root.pressed ? Theme.orange : root.hovered ? root.tint.brighter(32%) : root.tint;
     // The socket stays put while the cap travels down into it.
-    property <length> depth: clamp(self.height * 0.21, 6px, 9px);
+    in property <length> depth;
     property <length> travel: root.pressed ? root.depth - 1px : root.hovered ? -1px : 0px;
     animate travel {
         delay: root.hovered ? Theme.hover-delay : 0ms;
@@ -171,7 +171,7 @@ component Keycap inherits Rectangle {
     }
     Rectangle {
         y: root.travel;
-        width: parent.width - 4px;
+        width: parent.width - root.depth;
         height: parent.height - root.depth;
         border-radius: 5px;
         background: @linear-gradient(160deg, root.face.brighter(22%), root.face 50%, root.face.darker(11%));
@@ -220,6 +220,8 @@ component Keyboard inherits Rectangle {
     in property <[KeyInfo]> keys;
     callback preview(int, bool);
 
+    // One unit for both axes keeps the 104-key layout proportional on resize.
+    private property <length> unit: min(54px, (self.width - 16px) / 23, (self.height - 42px) / 6.35);
 
     Rectangle {
         y: board.y + 9px;
@@ -234,20 +236,19 @@ component Keyboard inherits Rectangle {
         drop-shadow-color: #0009;
     }
     board := Rectangle {
-        width: min(1260px, parent.width);
-        height: min(348px, parent.height - 26px);
+        width: 23 * root.unit + 16px;
+        height: 6.35 * root.unit + 16px;
         y: (parent.height - self.height) / 2 - 4px;
-        property <length> unit-x: (self.width - 16px) / 23;
-        property <length> unit-y: (self.height - 16px) / 6.35;
         border-radius: 13px;
         background: @linear-gradient(163deg, #1c1a19, #0a0909 62%, #151312);
         border-width: 1px;
         border-color: @linear-gradient(180deg, #554f4c, #3d3936 60%, #494541);
         for key in root.keys: Keycap {
-            x: 9px + key.left * board.unit-x;
-            y: 9px + key.top * board.unit-y;
-            width: key.span * board.unit-x - 2px;
-            height: key.rows * board.unit-y - 2px;
+            x: 9px + key.left * root.unit;
+            y: 9px + key.top * root.unit;
+            width: key.span * root.unit - 2px;
+            height: key.rows * root.unit - 2px;
+            depth: clamp(root.unit * 0.15, 4px, 7px);
             code: key.code;
             held: key.held;
             legend: key.legend;

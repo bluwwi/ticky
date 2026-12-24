@@ -94,7 +94,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     let key_red = |ms| {
         advance(ms);
         let frame = window.window().take_snapshot().unwrap();
-        frame.as_slice()[376 * frame.width() as usize + 100].r
+        frame.as_slice()[371 * frame.width() as usize + 100].r
     };
     // About and errors are temporary. They must leave the header unchanged.
     let header = || {
@@ -111,13 +111,13 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
 
     let rest = key_red(220);
     screen.dispatch_event(slint::platform::WindowEvent::PointerMoved {
-        position: slint::LogicalPosition::new(100., 376.),
+        position: slint::LogicalPosition::new(100., 371.),
     });
     assert_eq!(key_red(0), rest);
     let entering = key_red(85);
     let hovered = key_red(150);
     assert!(rest < entering && entering < hovered);
-    click(100., 376.);
+    click(100., 371.);
     assert_eq!(key_red(0), hovered);
     let pressing = key_red(30);
     let pressed = key_red(55);
@@ -135,7 +135,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         .global::<PreviewArea>()
         .on_hover(move |_, inside| observed.set(inside));
     for (x, y, inside) in [
-        (290., 554., true),
+        (290., 515., true),
         (110., 625., false),
         (820., 141., false),
         (110., 625., false),
@@ -171,17 +171,17 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     window.on_preview(move |key, up| events.borrow_mut().push((key, up)));
     let mut expected = Vec::new();
     for (x, y, code) in [
-        (290., 554., 32),
-        (539., 451., 13),
-        (546., 346., 8),
-        (653., 346., 36),
-        (690., 346., 33),
-        (690., 398., 34),
-        (744., 398., 103),
-        (850., 525., 269),
-        (310., 346., 55),
-        (617., 398., 46),
-        (58., 275., 27),
+        (290., 515., 32),
+        (539., 442., 13),
+        (546., 370., 8),
+        (653., 370., 36),
+        (690., 370., 33),
+        (690., 406., 34),
+        (744., 406., 103),
+        (850., 500., 269),
+        (310., 370., 55),
+        (617., 406., 46),
+        (58., 322., 27),
     ] {
         click(x, y);
         expected.extend([(code, false), (code, true)]);
