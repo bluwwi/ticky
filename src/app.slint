@@ -2,6 +2,8 @@ import "../assets/fonts/Manrope-Variable.ttf";
 import { Palette, ComboBox, Slider } from "std-widgets.slint";
 
 global Theme {
+    out property <duration> hover-time: 170ms;
+    out property <duration> hover-delay: 35ms;
     out property <color> orange: #fc5422;
     out property <color> text: #ffffff;
     out property <color> secondary: #d5d3d2;
@@ -113,16 +115,36 @@ component Keycap inherits Rectangle {
     accessible-role: button;
     accessible-label: (root.numpad ? "Numpad " : "") + root.legend;
     accessible-enabled: root.interactive;
-    accessible-action-default => { if root.interactive { root.hit(false); root.hit(true); } }
+    accessible-action-default => { if root.interactive { root.press(); root.hit(true); } }
     in property <color> tint;
     in property <bool> interactive: true;
     callback hit(bool);
-    property <bool> pressed: root.held || (touch.pressed && touch.has-hover);
-    property <color> face: root.pressed ? Theme.orange : touch.has-hover && root.interactive ? root.tint.brighter(32%) : root.tint;
+    // Brief clicks still travel all the way down. The sound fires on contact.
+    function press() {
+        root.hit(false);
+        tap.running = true;
+    }
+    tap := Timer {
+        running: false;
+        interval: 95ms;
+        triggered => { self.running = false; }
+    }
+    property <bool> pressed: root.held || tap.running || (touch.pressed && touch.has-hover);
+    property <bool> hovered: touch.has-hover && root.interactive && !root.pressed;
+    property <color> face: root.pressed ? Theme.orange : root.hovered ? root.tint.brighter(32%) : root.tint;
     // The socket stays put while the cap travels down into it.
     property <length> depth: clamp(self.height * 0.21, 6px, 9px);
-    property <length> travel: root.pressed ? root.depth - 1px : 0px;
-    animate travel { duration: 58ms; easing: ease-out; }
+    property <length> travel: root.pressed ? root.depth - 1px : root.hovered ? -1px : 0px;
+    animate travel {
+        delay: root.hovered ? Theme.hover-delay : 0ms;
+        duration: root.pressed ? 90ms : 200ms;
+        easing: root.pressed ? cubic-bezier(0.2, 0.65, 0.35, 1) : cubic-bezier(0.22, 1.32, 0.5, 1);
+    }
+    animate face {
+        delay: root.hovered ? Theme.hover-delay : 0ms;
+        duration: root.pressed ? 75ms : Theme.hover-time;
+        easing: ease-out;
+    }
 
     border-radius: 7px;
     background: #030303;
@@ -169,7 +191,7 @@ component Keycap inherits Rectangle {
         mouse-cursor: pointer;
         pointer-event(event) => {
             if event.button == PointerEventButton.left {
-                if event.kind == PointerEventKind.down { root.hit(false); }
+                if event.kind == PointerEventKind.down { root.press(); }
                 if event.kind == PointerEventKind.up { root.hit(true); }
             }
         }
