@@ -83,6 +83,10 @@ mod tests {
 
     #[test]
     fn all_profiles_have_complete_finite_samples() {
+        let layout = crate::keyboard::layout();
+        assert_eq!(layout.len(), 104);
+        let preview_keys: std::collections::HashSet<_> =
+            layout.into_iter().map(|key| key.code as u32).collect();
         let mut count = 0;
         for pack in crate::packs::load_packs() {
             let Some(file) = pack.manifest.bank else {
@@ -90,7 +94,7 @@ mod tests {
             };
             let bank = Bank::load(&pack.dir.join(file)).unwrap();
             assert_eq!(bank.0.len(), 104);
-            assert!(bank.0.contains_key(&269));
+            assert_eq!(preview_keys, bank.0.keys().copied().collect());
             assert_eq!(bank.lookup(65, false).unwrap().1, -0.66);
             for key in bank.0.values() {
                 for phase in &key.phases {

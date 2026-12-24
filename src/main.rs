@@ -5,12 +5,13 @@ mod autostart;
 mod bank;
 mod config;
 mod hooks;
+mod keyboard;
 mod notifications;
 mod packs;
 
 slint::slint! {
     #[edition = "1.19"]
-    export { AppWindow, PackInfo } from "app.slint";
+    export { AppWindow, PackInfo, KeyInfo } from "app.slint";
 }
 
 use slint::{ModelRc, SharedString, VecModel};
@@ -37,6 +38,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let loaded = packs::load_packs();
 
     let window = AppWindow::new()?;
+    window.set_keys(ModelRc::new(VecModel::from(keyboard::layout())));
 
     let active = loaded
         .iter()

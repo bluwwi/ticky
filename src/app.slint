@@ -267,6 +267,15 @@ component StylePicker inherits VerticalLayout {
     }
 }
 
+export struct KeyInfo {
+    code: int,
+    legend: string,
+    left: float,
+    top: float,
+    span: float,
+    rows: float,
+}
+
 export struct PackInfo {
     accent: color,
     name: string,
@@ -302,6 +311,7 @@ export component AppWindow inherits Window {
     callback adjust();
 
     in property <[PackInfo]> packs;
+    in property <[KeyInfo]> keys;
     in property <string> output-override;
     in property <string> output-name: "Connecting...";
     in property <bool> connected;
