@@ -566,6 +566,8 @@ component StylePicker inherits VerticalLayout {
     in-out property <int> index;
     callback save();
     height: 70px;
+    padding-left: 8px;
+    padding-right: 8px;
     spacing: 7px;
     Text { text: root.label; color: Theme.secondary; font-size: 13px; }
     SelectField {
@@ -1131,96 +1133,114 @@ export component AppWindow inherits Window {
                         wrap: word-wrap;
                     }
                 }
-                if root.page == 2: VerticalLayout {
-                    spacing: root.compact ? 10px : 14px;
-                    alignment: center;
-                    HorizontalLayout {
-                        height: root.compact ? 46px : 58px;
-                        spacing: 14px;
-                        Path {
-                            width: 24px; height: 24px;
-                            cross-axis-self-alignment: center;
-                            viewbox-width: 24; viewbox-height: 24;
-                            stroke: Theme.secondary;
-                            stroke-width: 1.7px;
-                            stroke-line-cap: round;
-                            commands: "M3 16 V12 A9 9 0 0 1 21 12 V16 M3 14 H6 Q8 14 8 16 V19 Q8 21 6 21 H5 Q3 21 3 19 Z M21 14 H18 Q16 14 16 16 V19 Q16 21 18 21 H19 Q21 21 21 19 Z";
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 5px;
-                            horizontal-stretch: 1;
-                            Text { text: "Audio output"; font-size: 14px; font-weight: 650; color: Theme.text; }
-                            Text {
-                                text: (root.fallback && root.connected ? "Fallback · " : "") + root.output-name;
-                                wrap: word-wrap;
-                                color: root.connected && !root.fallback ? Theme.secondary : Theme.orange;
-                                font-size: 12px;
-                                overflow: elide;
+                if root.page == 2: Rectangle {
+                    x: 0; y: 0;
+                    width: 100%;
+                    height: 100%;
+                    settings := GridLayout {
+                        width: 100%;
+                        height: self.preferred-height;
+                        y: (parent.height - self.height) / 2;
+                        spacing-horizontal: 24px;
+                        spacing-vertical: root.compact ? 12px : 16px;
+                        property <length> column-width: (self.width - self.spacing-horizontal) / 2;
+                        Row {
+                            HorizontalLayout {
+                                width: settings.column-width;
+                                height: 42px;
+                                padding-left: 8px;
+                                spacing: 14px;
+                                Path {
+                                    width: 24px; height: 24px;
+                                    cross-axis-self-alignment: center;
+                                    viewbox-width: 24; viewbox-height: 24;
+                                    stroke: Theme.secondary;
+                                    stroke-width: 1.7px;
+                                    stroke-line-cap: round;
+                                    commands: "M3 16 V12 A9 9 0 0 1 21 12 V16 M3 14 H6 Q8 14 8 16 V19 Q8 21 6 21 H5 Q3 21 3 19 Z M21 14 H18 Q16 14 16 16 V19 Q16 21 18 21 H19 Q21 21 21 19 Z";
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 5px;
+                                    horizontal-stretch: 1;
+                                    Text { text: "Audio output"; font-size: 14px; font-weight: 650; color: Theme.text; }
+                                    Text {
+                                        text: (root.fallback && root.connected ? "Fallback · " : "") + root.output-name;
+                                        color: root.connected && !root.fallback ? Theme.secondary : Theme.orange;
+                                        font-size: 12px;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                width: settings.column-width;
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                device := SelectField {
+                                    label: "Audio output";
+                                    model: root.output-devices;
+                                    current-index <=> root.output-device-index;
+                                    selected(name) => { root.select-output(device.current-index, name); }
+                                }
                             }
                         }
-                        device := SelectField {
-                            width: 340px;
-                            cross-axis-self-alignment: center;
-                            label: "Audio output";
-                            model: root.output-devices;
-                            current-index <=> root.output-device-index;
-                            selected(name) => { root.select-output(device.current-index, name); }
+                        Row { Rectangle { colspan: 2; height: 1px; background: Theme.edge; } }
+                        Row {
+                            SwitchRow {
+                                label: "Keyboard";
+                                checked: root.keyboard-on;
+                                activate => { root.keyboard-on = !root.keyboard-on; root.apply(); }
+                            }
+                            SwitchRow {
+                                label: "Release sounds";
+                                checked: root.releases;
+                                activate => { root.releases = !root.releases; root.apply(); }
+                            }
+                        }
+                        Row {
+                            SwitchRow {
+                                label: "Mouse clicks & trackpad taps";
+                                checked: root.mouse-on;
+                                activate => { root.mouse-on = !root.mouse-on; root.apply(); }
+                            }
+                            SwitchRow {
+                                label: "Scroll ticks";
+                                checked: root.scroll-on;
+                                activate => { root.scroll-on = !root.scroll-on; root.apply(); }
+                            }
+                        }
+                        Row {
+                            StylePicker {
+                                label: "Click style";
+                                index <=> root.click-style;
+                                save => { root.apply(); }
+                            }
+                            StylePicker {
+                                label: "Scroll style";
+                                index <=> root.scroll-style;
+                                save => { root.apply(); }
+                            }
+                        }
+                        Row { Rectangle { colspan: 2; height: 1px; background: Theme.edge; } }
+                        Row {
+                            SwitchRow {
+                                label: "Start with Windows";
+                                checked: root.autostart-enabled;
+                                activate => { root.autostart-enabled = !root.autostart-enabled; root.apply(); }
+                            }
+                            SwitchRow {
+                                label: "Start minimized";
+                                checked: root.start-minimized;
+                                activate => { root.start-minimized = !root.start-minimized; root.apply(); }
+                            }
                         }
                     }
-                    Rectangle { height: 1px; background: Theme.edge; }
-                    HorizontalLayout {
-                        spacing: 28px;
-                        SwitchRow {
-                            label: "Keyboard";
-                            checked: root.keyboard-on;
-                            activate => { root.keyboard-on = !root.keyboard-on; root.apply(); }
-                        }
-                        SwitchRow {
-                            label: "Release sounds";
-                            checked: root.releases;
-                            activate => { root.releases = !root.releases; root.apply(); }
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 28px;
-                        SwitchRow {
-                            label: "Mouse clicks & trackpad taps";
-                            checked: root.mouse-on;
-                            activate => { root.mouse-on = !root.mouse-on; root.apply(); }
-                        }
-                        SwitchRow {
-                            label: "Scroll ticks";
-                            checked: root.scroll-on;
-                            activate => { root.scroll-on = !root.scroll-on; root.apply(); }
-                        }
-                    }
-                    HorizontalLayout {
-                        spacing: 28px;
-                        StylePicker {
-                            label: "Click style";
-                            index <=> root.click-style;
-                            save => { root.apply(); }
-                        }
-                        StylePicker {
-                            label: "Scroll style";
-                            index <=> root.scroll-style;
-                            save => { root.apply(); }
-                        }
-                    }
-                    Rectangle { height: 1px; background: Theme.edge; }
-                    HorizontalLayout {
-                        spacing: 28px;
-                        SwitchRow {
-                            label: "Start with Windows";
-                            checked: root.autostart-enabled;
-                            activate => { root.autostart-enabled = !root.autostart-enabled; root.apply(); }
-                        }
-                        SwitchRow {
-                            label: "Start minimized";
-                            checked: root.start-minimized;
-                            activate => { root.start-minimized = !root.start-minimized; root.apply(); }
-                        }
+                    Rectangle {
+                        x: floor(parent.width / 2px) * 1px;
+                        y: settings.y;
+                        width: 1px;
+                        height: settings.height;
+                        background: #383838;
                     }
                 }
             }

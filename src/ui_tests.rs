@@ -63,6 +63,16 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         slint::platform::update_timers_and_animations();
         let shot = window.window().take_snapshot().unwrap();
         assert_eq!((shot.width(), shot.height()), (w, h));
+        if window.get_page() == 2 {
+            // The center rule must run through every row, including both separators.
+            let pixels = shot.as_slice();
+            let center = w as usize / 2;
+            let mid = h as usize / 2 + 34;
+            assert!(
+                (mid - 145..=mid + 145).all(|y| pixels[y * w as usize + center].r > 0),
+                "Settings divider has a gap at {w} × {h}"
+            );
+        }
     };
     for page in [0, 1, 2] {
         window.set_page(page);
