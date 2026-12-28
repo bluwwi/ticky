@@ -27,7 +27,7 @@ export default function Navbar() {
       <nav
         aria-label="Main"
         style={{ scale }}
-        className="pointer-events-auto flex origin-top items-center gap-2 overflow-hidden rounded-2xl bg-black p-1 transition-transform duration-200 ease-out motion-reduce:transition-none"
+        className="pointer-events-auto flex origin-top items-center gap-2 overflow-hidden rounded-2xl bg-black pr-2 p-1 transition-transform duration-200 ease-out motion-reduce:transition-none"
       >
         <Image src={"/brand/penguin.png"} width={100} height={100} alt="logo" className="rounded-2xl select-none w-16 h-16 bg-none aspect-square"></Image>
 

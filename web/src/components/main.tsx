@@ -19,7 +19,7 @@ const Main = () => {
           <a
             href="https://github.com/bluwwi/ticky"
             aria-label="Ticky v1.02 on GitHub"
-            className="flex shrink-0 items-center gap-1.5 self-stretch rounded-2xl px-1 text-sm text-black hover:bg-black/5 sm:gap-2 sm:px-3 sm:text-lg"
+            className="flex shrink-0 items-center gap-1.5 self-stretch rounded-2xl px-1 text-sm text-black hover:border-black border-2 border-black sm:gap-2 sm:px-3 sm:text-lg"
           >
             <FaGithub aria-hidden="true" className="size-6 sm:size-[33px]" />
             <span>v1.02</span>
