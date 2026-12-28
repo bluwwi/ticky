@@ -7,5 +7,11 @@ body {
 }
 
 *{
-    padding: 0;
+}
+
+.light {
+    background-color: #F3F2EE ;
+}
+.light-text {
+    color: #F3F2EE ;
 }
