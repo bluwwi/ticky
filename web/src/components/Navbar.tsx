@@ -6,10 +6,10 @@ import Image from "next/image";
 const SCROLLED_SCALE = 0.7;
 
 const items = [
-  { id: "home", label: "Home", href: "#home" },
-  { id: "Features", label: "Features", href: "#Features" },
-  { id: "Tryout", label: "Tryout", href: "#Tryout" },
-  { id: "about", label: "About", href: "#about" },
+  { id: "features", label: "Features" },
+  { id: "try-the-sound", label: "Tryout" },
+  { id: "about", label: "About" },
+  { id: "faq", label: "FAQ" },
 ];
 
 function subscribeToScroll(onChange: () => void) {
@@ -27,40 +27,25 @@ export default function Navbar() {
       <nav
         aria-label="Main"
         style={{ scale }}
-        className="pointer-events-auto flex origin-top items-center gap-2 overflow-hidden rounded-2xl bg-black pr-2 p-1 transition-transform duration-200 ease-out motion-reduce:transition-none"
+        className="pointer-events-auto flex origin-top items-center gap-1 rounded-2xl bg-black p-1 pr-2 transition-transform duration-200 ease-out motion-reduce:transition-none sm:gap-2"
       >
-        <Image src={"/brand/penguin.png"} width={100} height={100} alt="logo" className="rounded-2xl select-none w-16 h-16 bg-none aspect-square"></Image>
-
-        <div className="rounded-xl gap-1.75 flex overflow-hidden">
-
-
-        {/*<Link
-          href="#home"
-          aria-label="Home"
-          onClick={() => setActive("home")}
-          className={` w-16 flex items-center justify-center aspect-square rounded-xl light p-2`}
-        >
-          <GrHomeRounded size={22} aria-hidden="true" />
-        </Link>*/}
-
-        {items.slice(1).map((item) => (
-          <a
-            key={item.id}
-            href={item.href}
-            onClick={() => setActive(item.id)}
-            className={`flex h-14 items-center rounded-xl  leading-none px-4 text-xl border-2  border-black hover:border-white transition-colors duration-200 ${
-              active === item.id ? "bg-white/10 text-white" : "text-white hover:text-white"
-            }`}
-          >
-            <div className="-mt-0.5">
+        <a href="#home" aria-label="Ticky home" onClick={() => setActive("home")} className="shrink-0">
+          <Image src="/brand/penguin.png" width={100} height={100} alt="" className="size-10 rounded-xl select-none sm:size-16 sm:rounded-2xl" />
+        </a>
+        <div className="flex sm:gap-1.75">
+          {items.map((item) => (
+            <a
+              key={item.id}
+              href={`#${item.id}`}
+              onClick={() => setActive(item.id)}
+              className={`flex h-11 items-center rounded-xl border-2 border-black px-[1.5vw] text-[clamp(12px,3.6vw,16px)] leading-none text-white transition-colors duration-200 hover:border-white sm:h-14 sm:px-4 sm:text-xl ${
+                active === item.id ? "bg-white/10" : ""
+              }`}
+            >
               {item.label}
-            </div>
-          </a>
-        ))}
-
+            </a>
+          ))}
         </div>
-
-
       </nav>
     </header>
   );
