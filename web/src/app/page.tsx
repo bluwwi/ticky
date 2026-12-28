@@ -1,16 +1,11 @@
-import Keyboard from "@/components/Keyboard";
-import ParrellLineBg from "@/components/Parrell-line-bg";
+import Image from "next/image";
+
 
 export default function Home() {
   return (
-      <section className="flex min-h-screen items-center justify-center px-4 py-16">
-        <main className="w-full max-w-5xl">
-          <ParrellLineBg color="#111" bg="#fff" stroke={3}>
+    <main className="bg-[#F3F2EE] flex justify-center w-screen min-w-screen min-h-screen">
 
-          <Keyboard />
-        </ParrellLineBg>
-
-        </main>
-      </section>
+      <div className="w-full geist-latin font-normal uppercase sm:w-[80%]  mt-10 text-4xl  text-black">I’m a multidisciplinary creative being, designing product, for people. Braz De Pina</div>
+    </main>
   );
 }

@@ -1,15 +1,30 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Ticky",
-  description: "A clean, minimal keyboard",
+  title: "Ticky — Keyboard, mouse & trackpad sounds for Windows",
+  description: "Give every keystroke, click and scroll a sound of its own. Meet Ticky, your little Windows desk companion.",
+  applicationName: "Ticky",
+  openGraph: {
+    title: "Ticky — A little sound. A big difference.",
+    description: "Make every keystroke, click and scroll feel a little more like you.",
+    siteName: "Ticky",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Ticky — Keyboard, mouse & trackpad sounds for Windows",
+    description: "Make every keystroke, click and scroll feel a little more like you.",
+  },
+  icons: { icon: "/brand/penguin.png" },
 };
+
+
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className="bg-[#F3F2EE] antialiased">
+      <body>{children}</body>
     </html>
   );
 }

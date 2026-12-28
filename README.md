@@ -97,4 +97,4 @@ Settings live in `%APPDATA%\Ticky\config.toml`. Choose **More options → Open p
 
 The library combines [Orange](assets/packs/orange/pack.toml), [12 keyboard profiles](SOUND_PACKS.md#imported-keyboard-profiles) and [60 interface effects by Kenney](assets/packs/effects/CREDITS.md). Orange is marked for personal use only. The imported profiles came without redistribution permission. Read the [sound pack notes](SOUND_PACKS.md#rebuilding-the-banks) before sharing a build with audio.
 
-Ticky uses [Manrope](assets/fonts/OFL.txt) and the [GitHub mark from Octicons](assets/logo/octicons-LICENSE).
+Ticky uses [Geist Sans](assets/fonts/Geist-OFL.txt) and the [GitHub mark from Octicons](assets/logo/octicons-LICENSE).
