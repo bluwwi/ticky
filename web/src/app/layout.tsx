@@ -1,5 +1,6 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import Navbar from "@/components/Navbar";
+import SoundProvider from "@/components/SoundProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -26,8 +27,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="bg-[#F3F2EE] antialiased">
       <body>
-        <Navbar />
-        {children}
+        <SoundProvider>
+          <Navbar />
+          {children}
+        </SoundProvider>
       </body>
     </html>
   );
