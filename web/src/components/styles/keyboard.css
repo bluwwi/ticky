@@ -1,0 +1,298 @@
+.keyboard-demo {
+  color: #0b0b0b;
+  max-width: 1104px;
+  margin-inline: auto;
+  scroll-margin-top: 96px;
+  container-type: inline-size;
+}
+
+.keyboard-heading,
+.keyboard-heading p,
+.sound-boards,
+.sound-boards button,
+.sound-wave,
+.keyboard-volume {
+  display: flex;
+  align-items: center;
+}
+
+.keyboard-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.keyboard-heading h2 {
+  font-size: clamp(1.85rem, 4.6cqw, 2.45rem);
+  line-height: 1.05;
+  letter-spacing: -.035em;
+}
+
+.keyboard-heading p {
+  gap: 8px;
+  font-size: 15px;
+}
+
+.sound-boards {
+  gap: clamp(8px, 1.5cqw, 20px);
+}
+
+.sound-boards button {
+  flex: 1 1 0;
+  min-width: 0;
+  gap: clamp(10px, 1.4cqw, 20px);
+  padding: 16px;
+  border: 2px solid #0b0b0b;
+  border-radius: 16px;
+  font-size: clamp(18px, 2.1cqw, 24px);
+  line-height: 1;
+  letter-spacing: -.03em;
+  cursor: pointer;
+  transition: background .16s, color .16s, transform .16s;
+}
+
+.sound-boards button:hover { background: white; }
+.sound-boards button:active { transform: translateY(2px); }
+.sound-boards button[aria-pressed="true"] { background: #0b0b0b; color: white; }
+
+.sound-wave {
+  justify-content: center;
+  gap: 3px;
+  height: 40px;
+}
+
+.sound-wave i {
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.sound-check {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #aba9a2;
+  border-radius: 50%;
+  color: #080808;
+}
+
+[aria-pressed="true"] .sound-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.keyboard-volume {
+  margin: 26px 0 20px;
+  gap: clamp(12px, 2.6cqw, 32px);
+  font-size: clamp(15px, 1.9cqw, 19px);
+  font-weight: 500;
+}
+
+.keyboard-volume output {
+  width: 5ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.volume-track {
+  flex: 1;
+  position: relative;
+  height: 38px;
+  border-radius: 24px;
+  background: linear-gradient(to right, var(--accent) var(--fill), #191919 var(--fill));
+}
+
+.volume-track svg,
+.volume-track::after {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.volume-track svg {
+  left: 14px;
+  color: white;
+  filter: drop-shadow(0 1px 2px #0004);
+}
+
+/* Unity gain is halfway along the desktop app's 0–200% scale. */
+.volume-track::after {
+  content: "";
+  left: 50%;
+  width: 2px;
+  height: 10px;
+  background: #ffffff70;
+}
+
+.volume-track input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  appearance: none;
+  cursor: pointer;
+  background: transparent;
+  border-radius: inherit;
+}
+
+.volume-track input::-webkit-slider-thumb {
+  appearance: none;
+  width: 4px;
+  height: 22px;
+  background: white;
+  border-radius: 2px;
+}
+
+.volume-track input::-moz-range-thumb {
+  width: 4px;
+  height: 22px;
+  background: white;
+  border: none;
+  border-radius: 2px;
+}
+
+.keyboard-demo :focus-visible { outline: 3px solid #1d63ef; outline-offset: 3px; }
+
+.keyboard-scroll-hint { display: none; }
+
+.keyboard-viewport {
+  overflow-x: auto;
+  padding: 8px 8px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: #99958e transparent;
+}
+
+.keyboard-75-grid {
+  display: grid;
+  width: 80%;
+  min-width: 512px;
+  margin-inline: auto;
+  place-items: stretch;
+  gap: 0;
+  /* Each key unit spans four tracks. */
+  grid-template-columns: repeat(64, minmax(0, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  /* Preserve the reference proportions of a 68px base and a 63px row pitch. */
+  aspect-ratio: 1088 / 378;
+  container-type: inline-size;
+  user-select: none;
+}
+
+.keycap {
+  --unit: calc(6.25cqw / 68);
+  --cap: #19191b;
+  --travel: 0px;
+  --motion: 160ms cubic-bezier(.22, 1.2, .5, 1);
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border-radius: calc(16 * var(--unit)) calc(16 * var(--unit)) calc(7 * var(--unit)) calc(7 * var(--unit));
+  color: #fff;
+  font-size: clamp(10px, 1.2cqw, 13px);
+  font-weight: 500;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.keycap[data-compact] { font-size: clamp(8px, 1.1cqw, 12px); }
+.keycap[aria-label^="Arrow "] { font-size: clamp(14px, 1.9cqw, 20px); font-weight: 700; }
+.keycap[data-face="white"] { --cap: #efefef; color: #101f33; }
+.keycap[data-face="accent"] { --cap: var(--accent); color: #10151b; }
+
+.keycap::before,
+.keycap span {
+  position: absolute;
+  pointer-events: none;
+  transition: transform var(--motion), top var(--motion), background-color .12s, color .12s;
+}
+
+/* Two fine diagonal seams join the face to the bottom corners of the skirt. */
+.keycap::before {
+  content: "";
+  --seam: transparent calc(50% - .6px), #0005 50%, transparent calc(50% + .6px);
+  inset: var(--travel) 0 calc(-5 * var(--unit));
+  border-radius: inherit;
+  background-color: color-mix(in srgb, var(--cap) 80%, black);
+  background-image:
+    linear-gradient(to bottom right, var(--seam)),
+    linear-gradient(to bottom left, var(--seam));
+  background-position:
+    left calc(3 * var(--unit)) bottom calc(2 * var(--unit)),
+    right calc(3 * var(--unit)) bottom calc(2 * var(--unit));
+  background-size: calc(8 * var(--unit)) calc(21 * var(--unit) - var(--travel));
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px #0006, 0 1px 2px #0002;
+}
+
+.keycap span {
+  inset: 0 calc(9 * var(--unit)) auto;
+  height: calc(50 * var(--unit));
+  border-radius: calc(8 * var(--unit));
+  background-color: var(--cap);
+  box-shadow: inset 0 0 0 1px #0006;
+  display: grid;
+  place-items: center;
+  padding-block: calc(4 * var(--unit));
+  transform: translateY(var(--travel));
+}
+
+/* Letters occupy the upper position. Shifted symbols share a face with their key. */
+.keycap[data-face="white"]:not([aria-label^="Arrow "]) span,
+.keycap span:has(svg),
+.keycap span[data-upper] {
+  grid-template-rows: 1fr 1fr;
+}
+
+.keycap span svg {
+  width: 1em;
+  height: 1em;
+}
+
+.keycap span[data-upper]::before {
+  content: attr(data-upper);
+}
+
+@media (hover: hover) {
+  .keycap:hover { --travel: calc(-1 * var(--unit)); }
+}
+
+.keycap:is([data-held], [data-tap], :active) {
+  --cap: var(--accent);
+  --travel: calc(8 * var(--unit));
+  --motion: 75ms ease-out;
+  color: #10151b;
+}
+
+.keycap:focus-visible { z-index: 1; outline: 2px solid var(--accent); outline-offset: 0; }
+
+@container (width < 528px) {
+  .keycap { touch-action: manipulation; }
+  .keyboard-scroll-hint {
+    display: block;
+    font-size: 13px;
+    color: #595853;
+    text-align: right;
+  }
+}
+
+@container (max-width: 640px) {
+  .keyboard-heading { margin-bottom: 18px; }
+  .keyboard-heading p { font-size: 13px; }
+  .sound-boards button { padding: 12px 6px; gap: 6px; flex-direction: column; border-radius: 12px; font-size: 16px; }
+  .sound-wave { height: 31px; }
+  .sound-check { display: none; }
+  .keyboard-volume { margin: 18px 0 8px; gap: 10px; font-size: 14px; }
+  .volume-track { height: 32px; }
+  .volume-track svg { left: 10px; width: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keyboard-demo *, .keyboard-demo *::before { transition: none; }
+}
