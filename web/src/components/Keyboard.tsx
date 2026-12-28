@@ -112,7 +112,7 @@ export default function Keyboard() {
   return (
     <div ref={panel} id="try-the-sound" className="keyboard-demo geist-latin py-20"
       style={{ "--accent": board.color } as CSSProperties}>
-      <div className="keyboard-heading">
+      <div className="keyboard-heading geist-mono">
         <h2>TRY THE SOUND</h2>
         <p><KeyboardIcon size={20} aria-hidden /> Type or tap a key to play</p>
       </div>
