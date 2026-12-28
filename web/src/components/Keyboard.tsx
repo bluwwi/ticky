@@ -1,138 +1,178 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  Check, FastForward, Keyboard as KeyboardIcon, Mic, Moon, PanelsTopLeft,
+  Play, Rewind, Search, Sun, SunDim, Volume1, Volume2, VolumeX,
+} from "lucide-react";
+import { keys } from "./keyboard-layout";
+import { useSound } from "./SoundProvider";
+import "./styles/keyboard.css";
 
-type Key = { label: string; code: string; span?: number; rowSpan?: number; kind?: "function" | "modifier" | "space" | "numpad" };
-type SoundFeel = "Soft" | "Tactile" | "Crisp";
-const typingPrompt = "ticky makes every keystroke feel a little more like you";
+const boards = [
+  { name: "Mist", clip: "mist", color: "#3584ff", wave: [8, 16, 28, 12, 20, 10, 6] },
+  { name: "Button", clip: "button", color: "#31c889", wave: [10, 20, 12, 26, 14, 22, 8] },
+  { name: "Custard", clip: "custard", color: "#ff602a", wave: [6, 14, 22, 12, 30, 16, 8] },
+] as const;
 
-const alphaRows: Key[][] = [
-  [{ label: "`", code: "Backquote" }, ..."1234567890".split("").map((label) => ({ label, code: `Digit${label}` })), { label: "-", code: "Minus" }, { label: "=", code: "Equal" }, { label: "⌫", code: "Backspace", span: 2, kind: "modifier" }],
-  [{ label: "Tab", code: "Tab", span: 2, kind: "modifier" }, ..."QWERTYUIOP".split("").map((label) => ({ label, code: `Key${label}` })), { label: "[", code: "BracketLeft" }, { label: "]", code: "BracketRight" }, { label: "\\", code: "Backslash" }],
-  [{ label: "Caps", code: "CapsLock", span: 2, kind: "modifier" }, ..."ASDFGHJKL".split("").map((label) => ({ label, code: `Key${label}` })), { label: ";", code: "Semicolon" }, { label: "'", code: "Quote" }, { label: "Enter", code: "Enter", span: 2, kind: "modifier" }],
-  [{ label: "⇧ Shift", code: "ShiftLeft", span: 2, kind: "modifier" }, ..."ZXCVBNM".split("").map((label) => ({ label, code: `Key${label}` })), { label: ",", code: "Comma" }, { label: ".", code: "Period" }, { label: "/", code: "Slash" }, { label: "⇧", code: "ShiftRight", span: 3, kind: "modifier" }],
-  [{ label: "Ctrl", code: "ControlLeft", span: 2, kind: "modifier" }, { label: "⊞", code: "MetaLeft", kind: "modifier" }, { label: "Alt", code: "AltLeft", kind: "modifier" }, { label: "", code: "Space", span: 6, kind: "space" }, { label: "Alt", code: "AltRight", kind: "modifier" }, { label: "⊞", code: "MetaRight", kind: "modifier" }, { label: "Fn", code: "ContextMenu", kind: "modifier" }, { label: "Ctrl", code: "ControlRight", span: 2, kind: "modifier" }],
-];
+type Board = typeof boards[number];
+const slots = new Map(keys.map((key, index) => [key.code, index]));
 
-const functionKeys: Key[] = [
-  { label: "esc", code: "Escape", kind: "function" },
-  ...Array.from({ length: 12 }, (_, i) => ({ label: `F${i + 1}`, code: `F${i + 1}`, kind: "function" as const })),
-  { label: "Prt", code: "PrintScreen", kind: "function" },
-  { label: "ScrLk", code: "ScrollLock", kind: "function" },
-  { label: "Pause", code: "Pause", kind: "function" },
-];
-
-const navKeys: Key[] = [
-  { label: "Ins", code: "Insert", kind: "function" }, { label: "Home", code: "Home", kind: "function" }, { label: "PgUp", code: "PageUp", kind: "function" },
-  { label: "Del", code: "Delete", kind: "function" }, { label: "End", code: "End", kind: "function" }, { label: "PgDn", code: "PageDown", kind: "function" },
-  { label: "←", code: "ArrowLeft", kind: "function" }, { label: "↓", code: "ArrowDown", kind: "function" }, { label: "→", code: "ArrowRight", kind: "function" },
-];
-
-const numRows: Key[][] = [
-  [{ label: "Num", code: "NumLock" }, { label: "/", code: "NumpadDivide" }, { label: "×", code: "NumpadMultiply" }, { label: "−", code: "NumpadSubtract" }],
-  [{ label: "7", code: "Numpad7" }, { label: "8", code: "Numpad8" }, { label: "9", code: "Numpad9" }, { label: "+", code: "NumpadAdd", rowSpan: 2 }],
-  [{ label: "4", code: "Numpad4" }, { label: "5", code: "Numpad5" }, { label: "6", code: "Numpad6" }],
-  [{ label: "1", code: "Numpad1" }, { label: "2", code: "Numpad2" }, { label: "3", code: "Numpad3" }, { label: "↵", code: "NumpadEnter", rowSpan: 2 }],
-  [{ label: "0", code: "Numpad0", span: 2 }, { label: ".", code: "NumpadDecimal" }],
-].map((row) => row.map((key) => ({ ...key, kind: "numpad" as const })));
-
-function makeClick(context: AudioContext, feel: SoundFeel) {
-  const now = context.currentTime;
-  const oscillator = context.createOscillator();
-  const envelope = context.createGain();
-  const profile = {
-    Soft: { wave: "sine" as OscillatorType, start: 410, end: 170, time: 0.075, volume: 0.05 },
-    Tactile: { wave: "triangle" as OscillatorType, start: 620, end: 175, time: 0.052, volume: 0.055 },
-    Crisp: { wave: "square" as OscillatorType, start: 960, end: 240, time: 0.032, volume: 0.025 },
-  }[feel];
-  oscillator.type = profile.wave;
-  oscillator.frequency.setValueAtTime(profile.start, now);
-  oscillator.frequency.exponentialRampToValueAtTime(profile.end, now + profile.time * 0.68);
-  envelope.gain.setValueAtTime(profile.volume, now);
-  envelope.gain.exponentialRampToValueAtTime(0.0001, now + profile.time);
-  oscillator.connect(envelope);
-  envelope.connect(context.destination);
-  oscillator.start(now);
-  oscillator.stop(now + profile.time);
-}
+const functionIcons: Record<string, React.ReactNode> = {
+  F1: <SunDim />, F2: <Sun />, F3: <PanelsTopLeft />, F4: <Search />,
+  F5: <Mic />, F6: <Moon />, F7: <Rewind />, F8: <Play />,
+  F9: <FastForward />, F10: <VolumeX />, F11: <Volume1 />, F12: <Volume2 />,
+};
 
 export default function Keyboard() {
-  const [active, setActive] = useState<string | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [feel, setFeel] = useState<SoundFeel>("Tactile");
-  const [typed, setTyped] = useState("");
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [elapsed, setElapsed] = useState(0);
-  const context = useRef<AudioContext | null>(null);
-  const releaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [board, setBoard] = useState<Board>(boards[2]);
+  const [error, setError] = useState(false);
+  const { volume, setVolume, play: playClip } = useSound();
+  const play = useCallback(async (sound: Board, code = "KeyA", release = false) => {
+    const slot = slots.get(code);
+    if (slot === undefined) return;
+    try {
+      await playClip(sound.clip, slot, release);
+      setError(false);
+    } catch {
+      setError(true);
+    }
+  }, [playClip]);
 
+  const panel = useRef<HTMLDivElement>(null);
+  const caps = useRef(new Map<string, HTMLButtonElement>());
+  const taps = useRef(new Map<string, number>());
+
+  // Short taps finish the full stroke. Held keys stay down independently.
   const press = useCallback((code: string) => {
-    setActive(code);
-    if (releaseTimer.current) clearTimeout(releaseTimer.current);
-    releaseTimer.current = setTimeout(() => setActive(null), 115);
-    if (!soundEnabled || typeof window === "undefined") return;
-    const AudioContextClass = window.AudioContext;
-    context.current ??= new AudioContextClass();
-    if (context.current.state === "suspended") void context.current.resume();
-    makeClick(context.current, feel);
-  }, [feel, soundEnabled]);
+    const cap = caps.current.get(code);
+    if (!cap) return;
+    void play(board, code);
+    cap.dataset.tap = "";
+    const timers = taps.current;
+    window.clearTimeout(timers.get(code));
+    timers.set(code, window.setTimeout(() => {
+      delete cap.dataset.tap;
+      timers.delete(code);
+    }, 95));
+  }, [board, play]);
 
   useEffect(() => {
-    if (startedAt === null) return;
-    const timer = setInterval(() => setElapsed((performance.now() - startedAt) / 1000), 250);
-    return () => clearInterval(timer);
-  }, [startedAt]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
-      press(event.code);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [press]);
-
-  useEffect(() => () => {
-    if (releaseTimer.current) clearTimeout(releaseTimer.current);
-    if (context.current) void context.current.close();
+    const timers = taps.current;
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, []);
 
-  const renderKey = (key: Key, i: number) => <button
-    key={`${key.code}-${i}`}
-    type="button"
-    aria-label={key.kind === "space" ? "Space bar" : key.label || "Space bar"}
-    onClick={() => press(key.code)}
-    style={{ gridColumn: `span ${key.span ?? 1}`, ...(key.rowSpan ? { gridRow: `span ${key.rowSpan}` } : {}) }}
-    className={`demo-key${key.kind ? ` key-${key.kind}` : ""}${active === key.code ? " key-pressed" : ""}`}
-  >{key.label}</button>;
+  useEffect(() => {
+    const element = panel.current!;
+    const buttons = caps.current;
+    let visible = false;
+    const releaseAll = () => buttons.forEach((cap) => delete cap.dataset.held);
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (!visible) releaseAll();
+    });
+    observer.observe(element);
 
-  const correct = Array.from(typed).reduce((count, char, index) => count + Number(char === typingPrompt[index]), 0);
-  const accuracy = typed.length === 0 ? 100 : Math.round((correct / typed.length) * 100);
-  const wpm = elapsed < 1 ? 0 : Math.round(correct / 5 / (elapsed / 60));
+    function down(event: KeyboardEvent) {
+      const { code, target } = event;
+      if (!visible || !slots.has(code) || event.defaultPrevented || event.isComposing) return;
+      if ((event.ctrlKey || event.altKey || event.metaKey) && !/^(Control|Alt|Meta)/.test(code)) return;
+      if (target instanceof HTMLElement) {
+        if (target.isContentEditable || target.closest("textarea, select, input:not([type=range])")) return;
+        if (target.matches("input[type=range]") && /^(Arrow|Page|Home|End)/.test(code)) return;
+        if (target.closest("button, a") && ["Space", "Enter"].includes(code)) return;
+      }
+      if (code === "Space") event.preventDefault();
+      if (event.repeat) return;
+      const cap = buttons.get(code);
+      if (cap) cap.dataset.held = "";
+      press(code);
+    }
 
-  function updateTyping(value: string) {
-    const timingOrigin = startedAt ?? performance.now();
-    setTyped(value);
-    if (value.length > 0 && startedAt === null) setStartedAt(performance.now());
-    if (value.length >= typingPrompt.length) { setElapsed((performance.now() - timingOrigin) / 1000); setStartedAt(null); }
-    if (value.length === 0) { setStartedAt(null); setElapsed(0); }
-  }
+    function up(event: KeyboardEvent) {
+      const cap = buttons.get(event.code);
+      if (cap?.dataset.held !== undefined) {
+        delete cap.dataset.held;
+        void play(board, event.code, true);
+      }
+    }
 
-  return <div className="keyboard-shell">
-    <div className="keyboard-topline"><div><span className="keyboard-brand-mark">t.</span><span className="keyboard-board-name">Everyday 104</span><span className="keyboard-board-subtitle">MECHANICAL FEEL · DIGITAL DESK</span></div><button type="button" className={`sound-toggle${soundEnabled ? " is-on" : ""}`} onClick={() => setSoundEnabled((enabled) => !enabled)} aria-pressed={soundEnabled}><span className="speaker-icon" aria-hidden="true">{soundEnabled ? "◖))" : "◖×"}</span><span>Sound {soundEnabled ? "on" : "off"}</span><span className="toggle-track"><span /></span></button></div>
-    <div className="demo-controls"><div className="sound-modes" role="group" aria-label="Try a keyboard sound style">{(["Soft", "Tactile", "Crisp"] as SoundFeel[]).map((item) => <button type="button" key={item} className={feel === item ? "mode-active" : ""} onClick={() => setFeel(item)} aria-pressed={feel === item}>{item}</button>)}<a className="mode-more" href="#sound-library">Explore sound library ↓</a></div><span className="demo-use-hint">Click any key or press a key on your keyboard</span></div>
-    <div className="keyboard-scroll" aria-label="Interactive keyboard demo. Click any key or type while the page is focused.">
-      <div className="keyboard-layout">
-        <div className="keyboard-main">
-          <div className="function-row">{functionKeys.map((key, i) => <span key={`slot-${key.code}`} className={i === 1 || i === 5 || i === 9 || i === 13 ? "function-gap" : undefined}>{renderKey(key, i)}</span>)}</div>
-          <div className="alpha-rows">{alphaRows.map((row, i) => <div className="alpha-row" key={i}>{row.map(renderKey)}</div>)}</div>
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", releaseAll);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", releaseAll);
+      releaseAll();
+    };
+  }, [press, play, board]);
+
+  return (
+    <div ref={panel} id="try-the-sound" className="keyboard-demo geist-latin"
+      style={{ "--accent": board.color } as CSSProperties}>
+      <div className="keyboard-heading">
+        <h2>TRY THE SOUND</h2>
+        <p><KeyboardIcon size={20} aria-hidden /> Type or tap a key to play</p>
+      </div>
+
+      <div className="sound-boards" role="group" aria-label="Keyboard sound">
+        {boards.map((option) => (
+          <button key={option.name} type="button" aria-pressed={board === option}
+            style={{ "--accent": option.color } as CSSProperties}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => { setBoard(option); void play(option); }}>
+            <span className="sound-wave" aria-hidden>
+              {option.wave.map((height, i) => <i key={i} style={{ height }} />)}
+            </span>
+            {option.name}
+            <span className="sound-check" aria-hidden>
+              {board === option && <Check size={15} strokeWidth={3} />}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="keyboard-volume">
+        <label htmlFor="keyboard-volume">Sound level</label>
+        <div className="volume-track" style={{ "--fill": volume / 2 + "%" } as CSSProperties}>
+          {volume ? <Volume2 size={19} aria-hidden /> : <VolumeX size={19} aria-hidden />}
+          <input id="keyboard-volume" type="range" min="0" max="200" value={volume}
+            aria-valuetext={volume + "%"} onChange={(event) => setVolume(event.target.valueAsNumber)} />
         </div>
-        <div className="navigation-cluster"><span className="mini-label">NAV</span><div className="nav-key-grid">{navKeys.map(renderKey)}</div></div>
-        <div className="numpad-cluster"><span className="mini-label">NUMPAD</span><div className="numpad-grid">{numRows.flat().map(renderKey)}</div></div>
+        <output htmlFor="keyboard-volume">{volume}%</output>
+      </div>
+      {error && <p role="alert">Sound couldn’t load. Tap a key to retry.</p>}
+
+      <p className="keyboard-scroll-hint">Scroll sideways for more keys →</p>
+      <div className="keyboard-viewport" role="group" aria-label={`75% keyboard, ${keys.length} keys`}>
+        <div className="keyboard-75-grid">
+          {keys.map(({ code, label, legend, upper, width, white, compact, accent }) => (
+            <button key={code} type="button" aria-label={label}
+              ref={(node) => {
+                if (node) caps.current.set(code, node);
+                else caps.current.delete(code);
+              }}
+              className="keycap flex items-end cursor-pointer touch-none appearance-none border-0 bg-transparent p-0 text-left focus:outline-none"
+              data-face={accent ? "accent" : white ? "white" : "modifier"}
+              data-compact={compact || undefined}
+              style={{ gridColumn: "span " + width * 4 }}
+              onMouseDown={(event) => event.preventDefault()}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                press(code);
+              }}
+              onPointerUp={(event) => {
+                if (event.button === 0) void play(board, code, true);
+              }}
+              onClick={(event) => { if (event.detail === 0) press(code); }}>
+              <span className="geist-mono" data-upper={upper}>{functionIcons[code]}{legend}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
-    <div className="typing-test"><div className="typing-heading"><div><span className="mini-label">OR TAKE THE TYPING TEST</span><div className="typing-prompt" aria-hidden="true">{Array.from(typingPrompt).map((char, index) => <span key={index} className={index < typed.length ? typed[index] === char ? "typed-correct" : "typed-error" : ""}>{char === " " ? " " : char}</span>)}</div></div><div className="typing-stats"><div><strong>{wpm}</strong><span>WPM</span></div><div><strong>{accuracy}%</strong><span>ACCURACY</span></div></div></div><label className="typing-input-label" htmlFor="typing-test-input">Click here and type the line above. Backspace fixes mistakes.</label><input id="typing-test-input" className="typing-input" type="text" value={typed} onChange={(event) => updateTyping(event.target.value)} onKeyDown={(event) => { if (!event.repeat) press(event.code); }} maxLength={typingPrompt.length} autoComplete="off" autoCapitalize="off" spellCheck={false} placeholder="Click here and start typing…" /></div>
-    <div className="keyboard-bottomline"><span><span className="keyboard-bottom-dot" /> BROWSER DEMO · SYNTH CLICK</span><span>Your test stays in this browser page</span><span>104 KEYS <span className="bottom-separator">/</span> WINDOWS</span></div>
-  </div>;
+  );
 }
