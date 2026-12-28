@@ -1,5 +1,5 @@
 import { FaGithub } from "react-icons/fa";
-import { GrDownload } from "react-icons/gr";
+import DownloadButton from "./DownloadButton";
 
 const Main = () => {
   return (
@@ -10,12 +10,7 @@ const Main = () => {
           Your Keyboard. <br /> Now With Better Sound
         </h1>
         <div className="flex items-center gap-2 sm:gap-4">
-          <div className="flex cursor-pointer select-none items-center gap-2 rounded-2xl bg-black p-1.5 pr-3 sm:pr-4">
-            <div className="light aspect-square shrink-0 rounded-xl p-2">
-              <GrDownload size={20} />
-            </div>
-            <div className="geist-latin text-base text-[#F3F2EE] sm:text-xl">Download for Windows</div>
-          </div>
+          <DownloadButton />
           <a
             href="https://github.com/bluwwi/ticky"
             aria-label="Ticky v1.02 on GitHub"
