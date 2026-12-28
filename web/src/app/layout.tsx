@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="bg-[#F3F2EE] antialiased">
-      <body>
+      <body id="home">
         <SoundProvider>
           <Navbar />
           {children}
