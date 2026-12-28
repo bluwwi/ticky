@@ -1,3 +1,4 @@
+import { FaGithub } from "react-icons/fa";
 import { GrDownload } from "react-icons/gr";
 
 const Main = () => {
@@ -8,11 +9,21 @@ const Main = () => {
         <div className="flex  text-[5rem] tracking-tight uppercase">
           Your Keyboard. <br /> Now With Better Sound
         </div>
-        <div className=" w-fit cursor-pointer select-none bg-black p-1.5 px-1.5 rounded-2xl  gap-2  pr-4 flex items-center">
-          <div className="light aspect-square rounded-xl p-2">
-            <GrDownload size={20} />
+        <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex cursor-pointer select-none items-center gap-2 rounded-2xl bg-black p-1.5 pr-3 sm:pr-4">
+            <div className="light aspect-square shrink-0 rounded-xl p-2">
+              <GrDownload size={20} />
+            </div>
+            <div className="geist-latin text-base text-[#F3F2EE] sm:text-xl">Download for Windows</div>
           </div>
-          <div className="text-[#F3F2EE] geist-latin text-xl">Download for Windows</div>
+          <a
+            href="https://github.com/bluwwi/ticky"
+            aria-label="Ticky v1.02 on GitHub"
+            className="flex shrink-0 items-center gap-1.5 self-stretch rounded-2xl px-1 text-sm text-black hover:bg-black/5 sm:gap-2 sm:px-3 sm:text-lg"
+          >
+            <FaGithub aria-hidden="true" className="size-6 sm:size-[33px]" />
+            <span>v1.02</span>
+          </a>
         </div>
       </div>
 
