@@ -11,6 +11,20 @@ export default function About() {
           type, click and scroll.
         </p>
 
+        <h3>The story behind Ticky</h3>
+        <p>
+          The first version of Ticky was completely silent. It had a single
+          button marked <strong>Test</strong>. Clicking it changed one line of
+          text to “UI is alive - audio comes next.”
+        </p>
+        <p>
+          The next build brought the keys and mouse to life. Then the work
+          turned to the little sounds you hear in a sentence, from the thump
+          of the spacebar to the soft tick as a key springs back. Ticky now
+          has 12 keyboard profiles, each with separate recordings of all 104
+          keys going down and coming back up.
+        </p>
+
         <h3 id="features">Find your sound</h3>
         <p>
           Today there are 73 sounds to mix and match. Try Mist for a soft tap
