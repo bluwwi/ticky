@@ -3,12 +3,12 @@ import { GrDownload } from "react-icons/gr";
 
 const Main = () => {
   return (
-    <main className="bg-[#F3F2EE] flex flex-col items-center justify-start w-full">
+    <div className="bg-[#F3F2EE] flex flex-col items-center justify-start w-full">
 
       <div className="w-full flex flex-col justify-start gap-4 geist-mono  sm:w-[80%]   mt-8  leading-none text-black">
-        <div className="flex  text-[5rem] tracking-tight uppercase">
+        <h1 className="text-[min(10vw,5rem)] tracking-tight uppercase">
           Your Keyboard. <br /> Now With Better Sound
-        </div>
+        </h1>
         <div className="flex items-center gap-2 sm:gap-4">
           <div className="flex cursor-pointer select-none items-center gap-2 rounded-2xl bg-black p-1.5 pr-3 sm:pr-4">
             <div className="light aspect-square shrink-0 rounded-xl p-2">
@@ -29,7 +29,7 @@ const Main = () => {
 
       <div className="border-2 border-black w-[70%] rounded-lg mt-18 aspect-video p-2"></div>
 
-    </main>
+    </div>
   )
 }
 
