@@ -887,6 +887,7 @@ export component AppWindow inherits Window {
     callback open-github();
     callback show-about();
     callback hide-app();
+    callback quit-app();
 
     init => {
         Palette.color-scheme = ColorScheme.dark;
@@ -976,6 +977,7 @@ export component AppWindow inherits Window {
                                 MenuSeparator {}
                                 MenuItem { title: "About Ticky"; activated => { root.show-about(); } }
                                 MenuItem { title: "Hide to tray"; activated => { root.hide-app(); } }
+                                MenuItem { title: "Quit Ticky"; activated => { root.quit-app(); } }
                             }
                         }
                     }

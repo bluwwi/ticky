@@ -272,7 +272,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let weak = weak.clone();
         move || {
             if let Some(window) = weak.upgrade() {
-                window.invoke_notify("Ticky 0.1.0  \u{b7}  Built with Rust and Slint".into());
+                window.invoke_notify(
+                    concat!(
+                        "Ticky ",
+                        env!("CARGO_PKG_VERSION"),
+                        "  ·  Built with Rust and Slint"
+                    )
+                    .into(),
+                );
             }
         }
     });
@@ -289,6 +296,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
 
+    window.on_quit_app(|| {
+        let _ = slint::quit_event_loop();
+    });
     window.show()?;
     foreground::attach(&window);
     let result = slint::run_event_loop_until_quit();
