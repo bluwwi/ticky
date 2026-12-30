@@ -1,0 +1,25 @@
+1 ICON "ticky.ico"
+1 VERSIONINFO
+FILEVERSION TICKY_VERSION_TUPLE
+PRODUCTVERSION TICKY_VERSION_TUPLE
+FILEOS 0x40004L
+FILETYPE 0x1L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "bluwwi"
+            VALUE "FileDescription", "Ticky - Keyboard and mouse sounds"
+            VALUE "FileVersion", TICKY_VERSION
+            VALUE "InternalName", "Ticky"
+            VALUE "OriginalFilename", "ticky.exe"
+            VALUE "ProductName", "Ticky"
+            VALUE "ProductVersion", TICKY_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
