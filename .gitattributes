@@ -1,0 +1,7 @@
+# Keep personal and unlicensed audio out of release source archives.
+/assets/zips export-ignore
+/assets/packs/* export-ignore
+/assets/packs/effects -export-ignore
+/web/public/sounds/custard.wav export-ignore
+/web/public/sounds/lagoon.wav export-ignore
+/web/public/sounds/mist.wav export-ignore
