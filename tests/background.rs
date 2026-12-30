@@ -65,7 +65,7 @@ fn maximized_keyboard_input_survives_tray_restore_and_relaunch() {
             (0, true) => {
                 let size = app.window().size().to_logical(app.window().scale_factor());
                 assert!(
-                    (size.width - 984.).abs() <= 1. && (size.height - 640.).abs() <= 1.,
+                    (size.width - 1008.).abs() <= 1. && (size.height - 600.).abs() <= 1.,
                     "unexpected initial window size {size:?}"
                 );
                 app.window().set_maximized(true);

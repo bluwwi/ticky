@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn all_profiles_have_complete_finite_samples() {
-        let layout = crate::keyboard::layout();
+        let layout = crate::keyboard::layout(true);
         assert_eq!(layout.len(), 104);
         let preview_keys: std::collections::HashSet<_> =
             layout.into_iter().map(|key| key.code as u32).collect();

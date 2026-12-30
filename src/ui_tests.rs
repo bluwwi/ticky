@@ -34,7 +34,11 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         slint::platform::update_timers_and_animations();
     };
     let window = AppWindow::new().unwrap();
-    window.set_keys(ModelRc::new(VecModel::from(keyboard::layout())));
+    let set_layout = |full| {
+        window.set_full_size_keyboard(full);
+        window.set_keys(ModelRc::new(VecModel::from(keyboard::layout(full))));
+    };
+    set_layout(window.get_full_size_keyboard());
     let mut config = config::Config::default();
     show_settings(&window, &config);
     window.show().unwrap();
@@ -69,7 +73,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
             let center = w as usize / 2;
             let mid = h as usize / 2 + 34;
             assert!(
-                (mid - 145..=mid + 145).all(|y| pixels[y * w as usize + center].r > 0),
+                (mid - 145..=mid + 145).all(|y| pixels[y * w as usize + center].r < 220),
                 "Settings divider has a gap at {w} × {h}"
             );
         }
@@ -98,13 +102,30 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         screen.dispatch_event(WindowEvent::PointerPressed { position, button });
         screen.dispatch_event(WindowEvent::PointerReleased { position, button });
     };
+    // Changing sound packs preserves the app's orange accent.
+    render(800, 640);
+    for name in ["Orange", "Mist", "Button", "Custard"] {
+        let index = packs.iter().position(|p| p.manifest.name == name).unwrap();
+        window.set_current_pack(index as i32);
+        render(800, 640);
+        advance(300);
+        let frame = window.window().take_snapshot().unwrap();
+        for (x, y) in [(225, 431), (250, 600)] {
+            let pixel = frame.as_slice()[y * 800 + x];
+            assert_eq!(
+                [pixel.r, pixel.g, pixel.b],
+                [255, 96, 42],
+                "{name} at {x}, {y}"
+            );
+        }
+    }
+    window.set_current_pack(0);
     // Sample the A key away from its legend. A quick tap should show intermediate
     // frames in both directions, independent of how fast this machine renders.
-    render(800, 640);
-    let key_red = |ms| {
+    let key_green = |ms| {
         advance(ms);
         let frame = window.window().take_snapshot().unwrap();
-        frame.as_slice()[371 * frame.width() as usize + 100].r
+        frame.as_slice()[354 * frame.width() as usize + 108].g
     };
     // About and errors are temporary. They must leave the header unchanged.
     let header = || {
@@ -119,23 +140,23 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     advance(4000);
     assert!(header() == normal);
 
-    let rest = key_red(220);
+    let rest = key_green(220);
     screen.dispatch_event(slint::platform::WindowEvent::PointerMoved {
-        position: slint::LogicalPosition::new(100., 371.),
+        position: slint::LogicalPosition::new(108., 354.),
     });
-    assert_eq!(key_red(0), rest);
-    let entering = key_red(85);
-    let hovered = key_red(150);
+    assert_eq!(key_green(0), rest);
+    let entering = key_green(85);
+    let hovered = key_green(150);
     assert!(rest < entering && entering < hovered);
-    click(100., 371.);
-    assert_eq!(key_red(0), hovered);
-    let pressing = key_red(30);
-    let pressed = key_red(55);
-    assert!(hovered < pressing && pressing < pressed);
-    key_red(15);
-    let returning = key_red(80);
-    assert!(hovered < returning && returning < pressed);
-    assert_eq!(key_red(155), hovered);
+    click(108., 354.);
+    assert_eq!(key_green(0), hovered);
+    let pressing = key_green(30);
+    let pressed = key_green(55);
+    assert!(hovered > pressing && pressing > pressed);
+    key_green(15);
+    let returning = key_green(80);
+    assert!(hovered > returning && returning > pressed);
+    assert_eq!(key_green(155), hovered);
     render(910, 758);
 
     // Only a control with its own preview should suppress a normal left click.
@@ -146,9 +167,9 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         .on_hover(move |_, inside| observed.set(inside));
     for (x, y, inside) in [
         (290., 515., true),
-        (110., 625., false),
+        (110., 674., false),
         (820., 141., false),
-        (110., 625., false),
+        (110., 674., false),
     ] {
         screen.dispatch_event(WindowEvent::PointerMoved {
             position: slint::LogicalPosition::new(x, y),
@@ -180,23 +201,27 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     let events = previews.clone();
     window.on_preview(move |key, up| events.borrow_mut().push((key, up)));
     let mut expected = Vec::new();
-    for (x, y, code) in [
-        (290., 515., 32),
-        (539., 442., 13),
-        (546., 370., 8),
-        (653., 370., 36),
-        (690., 370., 33),
-        (690., 406., 34),
-        (744., 406., 103),
-        (850., 500., 269),
-        (310., 370., 55),
-        (617., 406., 46),
-        (58., 322., 27),
-    ] {
-        click(x, y);
-        expected.extend([(code, false), (code, true)]);
+    // Check every face with square key units, including a window limited by height.
+    for (full, columns, rows) in [(true, 22., 6.), (false, 16., 5.)] {
+        set_layout(full);
+        for (w, h) in [(750, 600), (984, 640), (1008, 600), (1600, 600)] {
+            render(w, h);
+            let height = h as f32 - 224.;
+            let unit = ((w as f32 - 16.) / columns).min(height * 68. / (68. + (rows - 1.) * 63.));
+            let pitch = unit * 63. / 68.;
+            let left = (w as f32 - columns * unit) / 2.;
+            let top = 146. + (height - unit - (rows - 1.) * pitch) / 2.;
+            for key in keyboard::layout(full) {
+                let x = left + (key.left + key.span / 2.) * unit;
+                for row in key.top..key.top + key.rows {
+                    click(x, top + (row as f32 + 0.5) * pitch);
+                    expected.extend([(key.code, false), (key.code, true)]);
+                }
+            }
+            assert_eq!(*previews.borrow(), expected);
+        }
     }
-    assert_eq!(*previews.borrow(), expected);
+    render(910, 758);
     let weak = window.as_weak();
     window.on_choose_device(move |mouse| weak.upgrade().unwrap().set_editing_mouse(mouse));
     let pointer = Rc::new(RefCell::new(Vec::new()));
@@ -243,24 +268,41 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     window.on_select_pack(move |index| result.set(Some(index)));
     // Navigating a long list scrolls the highlighted row into view without
     // changing the sound until the user commits a selection.
-    click(130., 141.);
+    click(650., 126.);
     render(910, 758);
     key(Key::End.into());
     render(910, 758);
     assert_eq!(picked.take(), None);
-    click(130., 407.);
+    click(650., 395.);
     assert_eq!(picked.take(), Some(packs.len() as i32 - 1));
-    click(130., 141.);
+    click(650., 126.);
     render(910, 758);
     key(Key::Home.into());
     key(Key::PageDown.into());
     key(Key::PageUp.into());
     key(Key::Return.into());
     assert_eq!(picked.take(), Some(0));
-    // Selecting the second row of the mouse list keeps the keyboard selection.
-    click(820., 141.);
+    let choose_device = |mouse: bool| {
+        click(125., 126.);
+        render(910, 758);
+        click(125., if mouse { 215. } else { 179. });
+        assert_eq!(window.get_editing_mouse(), mouse);
+    };
+    // Arrow navigation is tentative until the device choice is confirmed.
+    click(125., 126.);
     render(910, 758);
-    click(820., 227.);
+    key(Key::DownArrow.into());
+    key(Key::Escape.into());
+    assert!(!window.get_editing_mouse());
+    click(125., 126.);
+    render(910, 758);
+    key(Key::DownArrow.into());
+    key(Key::Return.into());
+    // Selecting the second row of the mouse list keeps the keyboard selection.
+    assert!(window.get_editing_mouse());
+    click(650., 126.);
+    render(910, 758);
+    click(650., 215.);
     assert!(window.get_editing_mouse());
     assert_eq!(picked.take(), Some(1));
     select_sound(&window, &mut config, &packs, 1).unwrap();
@@ -299,7 +341,8 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     assert_eq!(*previews.borrow(), expected);
     render(800, 710);
     render(910, 758);
-    click(130., 155.);
+    choose_device(false);
+    click(650., 126.);
     render(910, 758);
     key(Key::DownArrow.into());
     key(Key::DownArrow.into());
@@ -314,14 +357,18 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     assert_eq!(config.mouse_tuning().pitch, -4.);
     select_sound(&window, &mut config, &packs, 0).unwrap();
     render(910, 758);
-    click(130., 155.);
+    click(650., 126.);
     render(910, 758);
     key(Key::Escape.into());
     assert_eq!(picked.take(), None);
-    // Switching the preview via the labels preserves both select values.
-    click(520., 101.);
-    assert!(window.get_editing_mouse());
-    click(80., 101.);
+    // Switching devices preserves both selections and routes the preview shortcut.
+    choose_device(true);
+    shortcut("p");
+    assert_eq!(pointer.borrow().last(), Some(&(0, false)));
+    choose_device(false);
+    shortcut("p");
+    expected.push((65, false));
+    assert_eq!(*previews.borrow(), expected);
     assert!(!window.get_editing_mouse());
     assert_eq!(
         (window.get_current_pack(), window.get_current_mouse()),
@@ -355,6 +402,10 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     click(455., 45.);
     assert_eq!(window.get_page(), 1);
     render(910, 758);
+    choose_device(true);
+    assert_eq!(window.get_page(), 1);
+    choose_device(false);
+    assert_eq!(window.get_page(), 1);
     let tune = |y, edge: Key| {
         click(491., y);
         key(edge.into());
@@ -401,7 +452,14 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     let (audio, played) = audio::AudioHandle::test_output();
     let engine = Arc::new(hooks::Engine::new(audio));
     engine.set_pack(packs.first());
-    engine.configure(&config::Config::default());
+    // Disable burst smoothing so consecutive simulated taps keep both releases.
+    let mut playback = config::Config::default();
+    playback
+        .profiles
+        .entry(playback.active_pack.clone())
+        .or_default()
+        .smoothing = false;
+    engine.configure(&playback);
     bind_keyboard(&window, engine);
     let held = || {
         window
@@ -416,6 +474,19 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     assert!(!played());
     advance(90);
     assert!(!held());
+
+    // Numpad Enter still plays both phases without lighting up the main Enter.
+    foreground::deliver(269, true);
+    assert!(played());
+    assert!(!window.get_keys().iter().any(|key| key.code == 269));
+    assert!(!window
+        .get_keys()
+        .iter()
+        .any(|key| key.code == 13 && key.held));
+    foreground::deliver(269, false);
+    assert!(played());
+    advance(90);
+    assert!(!window.get_keys().iter().any(|key| key.held));
 
     set_pack_model(&window, &[]);
     window.set_current_pack(0);

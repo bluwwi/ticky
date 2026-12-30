@@ -44,7 +44,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let window = AppWindow::new()?;
     let has_icon = tray.attach(&window);
-    window.set_keys(ModelRc::new(VecModel::from(keyboard::layout())));
+    let keys = keyboard::layout(window.get_full_size_keyboard());
+    window.set_keys(ModelRc::new(VecModel::from(keys)));
 
     let active = index_of(&loaded, &config.active_pack);
 

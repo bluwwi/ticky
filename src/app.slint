@@ -1,14 +1,19 @@
 import "../assets/fonts/Geist-Variable.ttf";
+import "../assets/fonts/GeistMono-Variable.ttf";
 import { Palette, ScrollView, Slider } from "std-widgets.slint";
 
 global Theme {
     out property <duration> hover-time: 170ms;
     out property <duration> hover-delay: 35ms;
-    out property <color> orange: #fc5422;
-    out property <color> text: #ffffff;
-    out property <color> secondary: #d5d3d2;
-    out property <color> edge: #2b2b2b;
-    out property <color> raised: #181818;
+    out property <color> paper: #f3f2ee;
+    out property <color> text: #0b0b0b;
+    out property <color> secondary: #595853;
+    out property <color> edge: #c5c3bc;
+    out property <color> hover: #e5e3dc;
+    out property <color> accent: #ff602a;
+    out property <color> track: #191919;
+    out property <color> key-light: #efefef;
+    out property <color> key-dark: #19191b;
     out property <image> logo: @image-url("../assets/logo/logo.png");
 }
 
@@ -29,6 +34,7 @@ export global PreviewArea {
 }
 
 component Control inherits Rectangle {
+    in property <bool> on-black;
     in property <int> preview-id;
     changed hovered => {
         if root.preview-id != 0 { PreviewArea.hover(root.preview-id, root.hovered); }
@@ -46,9 +52,10 @@ component Control inherits Rectangle {
     forward-focus: focus;
     border-width: 1px;
     out property <bool> focused: focus.has-focus;
-    border-color: root.focused ? #fff : transparent;
+    border-color: root.focused ? Theme.accent : transparent;
     border-radius: 11px;
-    background: root.down ? #343434 : root.hovered ? Theme.edge : transparent;
+    background: root.down ? (on-black ? #383838 : Theme.edge)
+        : root.hovered ? (on-black ? #252525 : Theme.hover) : transparent;
     animate background {
         delay: root.hovered && !root.down ? Theme.hover-delay : 0ms;
         duration: root.down ? 60ms : Theme.hover-time;
@@ -86,7 +93,7 @@ component SwitchRow inherits Control {
         spacing: 8px;
         Text {
             text: root.label;
-            color: Theme.text;
+            color: root.on-black ? white : Theme.text;
             font-size: 14px;
             font-weight: 600;
             horizontal-stretch: 1;
@@ -97,8 +104,8 @@ component SwitchRow inherits Control {
             cross-axis-self-alignment: center;
             height: 22px;
             border-radius: 11px;
-            background: root.checked ? (root.hovered ? Theme.orange.brighter(12%) : Theme.orange)
-                : root.hovered ? #707070 : #505050;
+            background: root.checked ? (root.on-black ? Theme.accent : Theme.text)
+                : root.on-black ? #535353 : root.hovered ? #77756f : #99978f;
             animate background { duration: 120ms; }
             Rectangle {
                 x: root.checked ? 19px : 3px;
@@ -106,7 +113,7 @@ component SwitchRow inherits Control {
                 width: 16px;
                 height: 16px;
                 border-radius: 8px;
-                background: Theme.text;
+                background: white;
                 animate x { duration: 140ms; easing: ease-out; }
             }
         }
@@ -117,13 +124,17 @@ component Keycap inherits Rectangle {
     in property <string> legend;
     in property <int> code;
     in property <bool> held;
-    in property <bool> compact;
-    in property <bool> numpad;
+    in property <string> upper;
     accessible-role: button;
+    in property <length> unit;
+    in property <bool> numpad;
     accessible-label: (root.numpad ? "Numpad " : "") + root.legend;
     accessible-enabled: root.interactive;
     accessible-action-default => { if root.interactive { root.press(); root.hit(true); } }
     in property <color> tint;
+    // Keep legends readable as a dark key animates to orange and back.
+    private property <color> ink: root.face.red < 155 ? white
+        : root.tint == Theme.key-light ? #101f33 : #10151b;
     in property <bool> interactive: true;
     callback hit(bool);
     // Brief clicks still travel all the way down. The sound fires on contact.
@@ -138,10 +149,10 @@ component Keycap inherits Rectangle {
     }
     property <bool> pressed: root.held || tap.running || (touch.pressed && touch.has-hover);
     property <bool> hovered: touch.has-hover && root.interactive && !root.pressed;
-    property <color> face: root.pressed ? Theme.orange : root.hovered ? root.tint.brighter(32%) : root.tint;
-    // The socket stays put while the cap travels down into it.
-    in property <length> depth;
-    property <length> travel: root.pressed ? root.depth - 1px : root.hovered ? -1px : 0px;
+    property <color> face: root.pressed ? Theme.accent : root.hovered ? root.tint.brighter(12%) : root.tint;
+    // Keep the bevel proportional to the narrower dimension on resized keys.
+    private property <length> scale-unit: root.unit / 68;
+    property <length> travel: root.pressed ? 8 * scale-unit : root.hovered ? -scale-unit : 0px;
     animate travel {
         delay: root.hovered ? Theme.hover-delay : 0ms;
         duration: root.pressed ? 90ms : 200ms;
@@ -153,41 +164,100 @@ component Keycap inherits Rectangle {
         easing: ease-out;
     }
 
-    border-radius: 7px;
-    background: #030303;
+    private property <bool> arrow: code >= 37 && code <= 40;
+    private property <bool> compact: code == 8 || code == 44 || code == 145 || code == 19
+        || code == 33 || code == 34 || code == 36 || code == 269 || code == 144;
+    private property <length> type-size: arrow ? clamp(27 * scale-unit, 15px, 24px)
+        : code == 269 ? clamp(14 * scale-unit, 7px, 13px)
+        : compact ? clamp(15 * scale-unit, 7px, 13px) : clamp(19 * scale-unit, 9px, 17px);
+
+    // Function keys in F1–F12 order, followed by the modifier symbols.
+    private property <string> symbol: code >= 112 && code <= 123 ? [
+        "M16 12a4 4 0 1 1 -8 0a4 4 0 1 1 8 0 M12 3v1 M12 20v1 M3 12h1 M20 12h1 M6 6l.5 .5 M18 18l-.5 -.5 M6 18l.5 -.5 M18 6l-.5 .5",
+        "M17 12a5 5 0 1 1 -10 0a5 5 0 1 1 10 0 M12 1v3 M12 20v3 M1 12h3 M20 12h3 M4 4l2 2 M18 18l2 2 M4 20l2 -2 M18 6l2 -2",
+        "M3 3h18v18H3z M3 9h18 M9 9v12",
+        "M17 10a7 7 0 1 1 -14 0a7 7 0 1 1 14 0 M15 15l6 6",
+        "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1 -6 0z M5 10v1a7 7 0 0 0 14 0v-1 M12 18v4",
+        "M21 14A9 9 0 1 1 10 3A8 8 0 0 0 21 14Z",
+        "M12 5L2 12l10 7z M22 5l-10 7 10 7z",
+        "M6 3l14 9-14 9z",
+        "M2 5l10 7-10 7z M12 5l10 7-10 7z",
+        "M2 9h4l6-5v16l-6-5H2z M16 9l6 6 M16 15l6-6",
+        "M2 9h4l6-5v16l-6-5H2z M16 8q4 4 0 8",
+        "M2 9h4l6-5v16l-6-5H2z M16 8q4 4 0 8 M19 5q7 7 0 14",
+    ][code - 112]
+        : code == 8 ? "M2 12l6-7h14v14H8z M12 9l6 6 M12 15l6-6"
+        : code == 9 ? "M2 12h15 M11 6l6 6-6 6 M21 5v14"
+        : code == 20 ? "M4 11l8-8 8 8h-4v5H8v-5z M8 20h8"
+        : code == 13 || code == 269 ? "M20 5v10H4 M9 10l-5 5 5 5"
+        : code == 160 || code == 161 ? "M3 12l9-9 9 9h-5v8H8v-8z" : "";
+    private property <bool> stacked: upper != "" || symbol != "";
+
     Rectangle {
-        y: root.travel + 1px;
+        y: root.travel;
         width: parent.width;
-        height: parent.height - root.travel - 1px;
-        border-radius: 6px;
-        background: @linear-gradient(90deg, root.face.darker(26%), root.face.darker(4%) 10%, root.face.darker(36%) 92%, root.face.darker(55%));
-        Rectangle {
-            x: 4px; width: parent.width - 8px;
-            y: parent.height - self.height;
-            height: max(1px, root.depth - root.travel);
-            background: @linear-gradient(180deg, root.face.darker(12%), root.face.darker(51%));
-            border-radius: 2px;
+        height: parent.height - root.travel;
+        border-top-left-radius: 16 * root.scale-unit;
+        border-top-right-radius: 16 * root.scale-unit;
+        border-bottom-left-radius: 7 * root.scale-unit;
+        border-bottom-right-radius: 7 * root.scale-unit;
+        background: root.face.darker(25%);
+        border-width: 1px;
+        border-color: #0006;
+
+        // The bottom corners stay fixed while the face travels.
+        for right in [false, true]: Path {
+            width: 8 * root.scale-unit;
+            height: 21 * root.scale-unit - root.travel;
+            x: right ? parent.width - self.width - 3 * root.scale-unit : 3 * root.scale-unit;
+            y: parent.height - self.height - 2 * root.scale-unit;
+            viewbox-width: 8;
+            viewbox-height: 21;
+            stroke: #0005;
+            stroke-width: 0.8px;
+            commands: right ? "M0 0L8 21" : "M8 0L0 21";
         }
     }
     Rectangle {
         y: root.travel;
-        width: parent.width - root.depth;
-        height: parent.height - root.depth;
-        border-radius: 5px;
-        background: @linear-gradient(160deg, root.face.brighter(22%), root.face 50%, root.face.darker(11%));
+        width: parent.width - 18 * root.scale-unit;
+        height: parent.height - 18 * root.scale-unit;
+        property <length> legend-offset: min(0.21 * self.height, 0.34 * root.unit);
+        border-radius: 8 * root.scale-unit;
+        background: root.face;
         border-width: 1px;
-        border-color: @linear-gradient(180deg, root.face.brighter(43%), root.face.brighter(6%) 65%, root.face.darker(22%));
-        Rectangle {
-            width: parent.width - 5px;
-            height: parent.height - 4px;
-            border-radius: 4px;
-            background: @linear-gradient(175deg, #0002, #0000 48%, #ffffff0b);
+        border-color: #0006;
+        if root.symbol != "": Path {
+            width: clamp(17 * root.scale-unit, 8px, 16px);
+            height: self.width;
+            y: (parent.height - self.height) / 2 - parent.legend-offset;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            stroke: root.ink;
+            stroke-width: 1.15px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            commands: root.symbol;
+        }
+        if root.upper != "": Text {
+            y: (parent.height - self.height) / 2 - parent.legend-offset;
+            height: parent.height * 0.42;
+            text: root.upper;
+            font-family: "Geist Mono";
+            font-size: root.type-size;
+            font-weight: 500;
+            color: root.ink;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
         Text {
+            y: (parent.height - self.height) / 2 + (root.stacked ? parent.legend-offset : 0px);
+            height: parent.height * 0.42;
             text: root.legend;
-            font-size: root.compact ? (parent.width < 28px ? 8px : 10px) : (parent.width < 32px ? 10px : 12px);
-            font-weight: 750;
-            color: Theme.text;
+            font-family: "Geist Mono";
+            font-size: root.type-size;
+            font-weight: root.arrow ? 700 : 500;
+            color: root.ink;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -209,55 +279,47 @@ export struct KeyInfo {
     code: int,
     held: bool,
     legend: string,
+    upper: string,
     left: float,
-    top: float,
+    top: int,
     span: float,
-    rows: float,
+    rows: int,
 }
 
 component Keyboard inherits Rectangle {
     in property <bool> enabled;
+    in property <bool> full-size;
     in property <[KeyInfo]> keys;
     callback preview(int, bool);
 
-    // One unit for both axes keeps the 104-key layout proportional on resize.
-    private property <length> unit: min(54px, (self.width - 16px) / 23, (self.height - 42px) / 6.35);
+    // One square unit for both axes. Only the skirts overlap between rows.
+    private property <float> row-step: 63 / 68;
+    private property <int> columns: root.full-size ? 22 : 16;
+    private property <int> rows: root.full-size ? 6 : 5;
+    private property <length> unit: min(self.width / columns, self.height / (1 + (rows - 1) * row-step));
+    private property <length> pitch: unit * row-step;
 
     Rectangle {
-        y: board.y + 9px;
-        width: board.width;
-        height: board.height;
-        border-radius: 15px;
-        background: @linear-gradient(90deg, #222, #48413e 4%, #2b2725 49%, #161412 96%, #080808);
-        border-width: 1px;
-        border-color: #181411;
-        drop-shadow-blur: 10px;
-        drop-shadow-offset-y: 5px;
-        drop-shadow-color: #0009;
-    }
-    board := Rectangle {
-        width: 23 * root.unit + 16px;
-        height: 6.35 * root.unit + 16px;
-        y: (parent.height - self.height) / 2 - 4px;
-        border-radius: 13px;
-        background: @linear-gradient(163deg, #1c1a19, #0a0909 62%, #151312);
-        border-width: 1px;
-        border-color: @linear-gradient(180deg, #554f4c, #3d3936 60%, #494541);
+        width: root.columns * root.unit;
+        height: root.unit + (root.rows - 1) * root.pitch;
         for key in root.keys: Keycap {
-            x: 9px + key.left * root.unit;
-            y: 9px + key.top * root.unit;
-            width: key.span * root.unit - 2px;
-            height: key.rows * root.unit - 2px;
-            depth: clamp(root.unit * 0.15, 4px, 7px);
+            x: key.left * root.unit;
+            y: key.top * root.pitch;
+            width: key.span * root.unit;
+            height: root.unit + (key.rows - 1) * root.pitch;
+            unit: root.unit;
+            numpad: key.left >= 18;
             code: key.code;
             held: key.held;
             legend: key.legend;
+            upper: key.upper;
             interactive: root.enabled;
-            numpad: key.left >= 19;
-            compact: (key.left >= 15.5 && key.left < 19 && key.top < 3)
-                || key.code == 8 || key.code == 93 || key.code == 269 || key.code == 144;
-            tint: key.code == 27 || key.code == 13 || key.code == 32 || key.code == 269 ? Theme.orange
-                : key.top == 0 || key.left == 0 || key.span > 1 || (key.left >= 15.5 && key.left < 19) ? #303033 : #454547;
+            tint: key.code == 27 || key.code == 13 || key.code == 32 || key.code == 269 ? Theme.accent
+                : (key.span == 1 && key.upper != "") || (key.code >= 65 && key.code <= 90)
+                    || (key.code >= 37 && key.code <= 40)
+                    || (key.code >= 96 && key.code <= 105) || key.code == 110
+                    || (key.code >= 112 && key.code <= 115) || (key.code >= 121 && key.code <= 123)
+                ? Theme.key-light : Theme.key-dark;
             hit(up) => { root.preview(key.code, up); }
         }
     }
@@ -291,7 +353,7 @@ component Adjustment inherits HorizontalLayout {
         property <float> level: clamp((root.value - root.minimum) / (root.maximum - root.minimum), 0, 1);
         animate level { duration: 80ms; easing: ease-out; }
         border-radius: self.height / 2;
-        background: hover.has-hover ? #393939 : #262626;
+        background: hover.has-hover ? #303030 : Theme.track;
         animate background {
             delay: hover.has-hover ? Theme.hover-delay : 0ms;
             duration: Theme.hover-time;
@@ -320,7 +382,7 @@ component Adjustment inherits HorizontalLayout {
             width: parent.height + (parent.width - parent.height) * track.level;
             border-radius: parent.height / 2;
             background: root.value <= root.minimum ? transparent
-                : hover.has-hover ? Theme.orange.brighter(12%) : Theme.orange;
+                : hover.has-hover ? Theme.accent.brighter(8%) : Theme.accent;
             animate background { duration: Theme.hover-time; easing: ease-out; }
             if self.width > self.height + 10px && track.level < 1: Rectangle {
                 x: clamp((track.width - 20px) * track.level + 9px, 43px, parent.width - 14px);
@@ -334,7 +396,7 @@ component Adjustment inherits HorizontalLayout {
             x: root.volume ? 10px : 16px;
             width: 22px; height: 22px;
             viewbox-width: 24; viewbox-height: 24;
-            stroke: root.value <= root.minimum ? Theme.text : #15100e;
+            stroke: white;
             stroke-width: 1.9px;
             stroke-line-cap: round;
             stroke-line-join: round;
@@ -344,14 +406,14 @@ component Adjustment inherits HorizontalLayout {
             width: 2px;
             height: 9px;
             border-radius: 1px;
-            background: track.level >= 0.5 ? #0006 : #fff5;
+            background: #ffffff70;
         }
         if slider.has-focus: Rectangle {
             width: parent.width;
             height: parent.height;
             border-radius: self.height / 2;
             border-width: 1px;
-            border-color: #ffffff99;
+            border-color: Theme.accent;
         }
     }
     Text {
@@ -368,11 +430,14 @@ component Adjustment inherits HorizontalLayout {
 component SelectField inherits Rectangle {
     in property <string> label;
     in property <bool> sound-picker;
+    in property <[string]> icons;
+    private property <bool> has-icons: root.available && root.icons.length == root.model.length;
+    private property <bool> toolbar-field: root.sound-picker || root.has-icons;
     in property <[string]> model;
     in property <bool> enabled: true;
-    in-out property <int> current-index;
-    callback selected(string);
-    height: 42px;
+    in property <int> current-index;
+    callback selected(int);
+    height: root.toolbar-field ? 48px : 42px;
     horizontal-stretch: 1;
     min-width: 162px;
     in property <bool> open-above;
@@ -401,54 +466,60 @@ component SelectField inherits Rectangle {
     }
     function choose(index: int) {
         if root.available && index >= 0 && index < root.model.length {
-            root.current-index = index;
-            root.selected(root.model[index]);
+            root.selected(index);
         }
     }
 
     border-radius: 12px;
-    border-width: 1px;
-    border-color: popup.is-open || focus.has-focus ? Theme.orange : touch.has-hover ? #87503b : #393636;
-    background: @linear-gradient(165deg, #222121, #161616);
+    border-width: 2px;
+    border-color: popup.is-open || focus.has-focus ? Theme.accent : root.has-icons ? #454545 : Theme.text;
+    background: root.has-icons ? #212121 : root.sound-picker ? Theme.text : root.highlighted ? white : Theme.paper;
     animate border-color { duration: Theme.hover-time; easing: ease-out; }
-    Rectangle {
-        border-radius: parent.border-radius;
-        background: root.highlighted ? #fc54220d : transparent;
-        animate background { duration: Theme.hover-time; easing: ease-out; }
-    }
+    animate background { duration: Theme.hover-time; easing: ease-out; }
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 7px;
         spacing: 11px;
+        if root.has-icons: Path {
+            width: 22px; height: 22px;
+            cross-axis-self-alignment: center;
+            viewbox-width: 24; viewbox-height: 24;
+            stroke: Theme.accent;
+            stroke-width: 2px;
+            stroke-line-cap: round;
+            commands: root.icons[root.current-index];
+        }
         if root.sound-picker: Path {
             width: 24px; height: 22px;
             cross-axis-self-alignment: center;
             viewbox-width: 24; viewbox-height: 22;
-            stroke: root.available ? Theme.orange : #777;
+            stroke: root.available ? Theme.accent : #888;
             stroke-width: 2.4px;
             stroke-line-cap: round;
             commands: "M2 9V13 M6 6V16 M10 2V20 M14 8V14 M18 5V17 M22 9V13";
         }
         Text {
             text: root.value;
-            font-size: root.sound-picker ? 15px : 14px;
-            font-weight: root.sound-picker ? 750 : 600;
-            color: root.available ? Theme.text : Theme.secondary;
+            font-size: root.toolbar-field ? 17px : 14px;
+            font-weight: root.toolbar-field ? 600 : 500;
+            color: root.toolbar-field ? white : root.available ? Theme.text : Theme.secondary;
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;
             accessible-role: none;
         }
         Rectangle {
-            width: 30px; height: 28px;
+            width: 26px; height: 26px;
             cross-axis-self-alignment: center;
-            border-radius: 8px;
-            background: root.highlighted ? Theme.orange : #343232;
+            border-radius: 13px;
+            border-width: 1.5px;
+            border-color: root.toolbar-field ? transparent : root.highlighted ? Theme.accent : #aba9a2;
+            background: root.highlighted ? Theme.accent : transparent;
             animate background { duration: Theme.hover-time; easing: ease-out; }
             Path {
                 width: 12px; height: 8px;
                 viewbox-width: 12; viewbox-height: 8;
-                stroke: root.highlighted ? #110b08 : Theme.text;
+                stroke: root.toolbar-field && !root.highlighted ? white : Theme.text;
                 stroke-width: 1.8px;
                 stroke-line-cap: round;
                 stroke-line-join: round;
@@ -504,8 +575,8 @@ component SelectField inherits Rectangle {
                 return reject;
             }
             Rectangle {
-                background: #151414;
-                border-color: #51423c;
+                background: Theme.paper;
+                border-color: Theme.text;
                 border-width: 1px;
                 border-radius: 12px;
                 list := ScrollView {
@@ -527,14 +598,23 @@ component SelectField inherits Rectangle {
                             accessible-item-selectable: true;
                             accessible-item-selected: self.chosen;
                             accessible-action-default => { root.choose(i); popup.close(); }
-                            background: self.chosen ? #38221a
-                                : row.has-hover || root.cursor == i ? #333131 : transparent;
+                            background: self.chosen ? Theme.text
+                                : row.has-hover || root.cursor == i ? Theme.hover : transparent;
                             animate background { duration: 100ms; }
-                            Text {
+                            if root.has-icons: Path {
                                 x: 12px;
-                                width: parent.width - 46px;
+                                width: 19px; height: 19px;
+                                viewbox-width: 24; viewbox-height: 24;
+                                stroke: parent.chosen ? Theme.accent : Theme.text;
+                                stroke-width: 2px;
+                                stroke-line-cap: round;
+                                commands: root.icons[i];
+                            }
+                            Text {
+                                x: root.has-icons ? 41px : 12px;
+                                width: parent.width - self.x - 34px;
                                 text: name;
-                                color: parent.chosen ? #ff784e : Theme.text;
+                                color: parent.chosen ? white : Theme.text;
                                 font-weight: parent.chosen ? 750 : 600;
                                 font-size: 14px;
                                 vertical-alignment: center;
@@ -545,7 +625,7 @@ component SelectField inherits Rectangle {
                                 width: 16px; height: 12px;
                                 viewbox-width: 16; viewbox-height: 12;
                                 commands: "M1 6 L6 11 L15 1";
-                                stroke: Theme.orange;
+                                stroke: Theme.accent;
                                 stroke-width: 2px;
                                 stroke-line-cap: round;
                             }
@@ -574,57 +654,8 @@ component StylePicker inherits VerticalLayout {
         label: root.label;
         open-above: true;
         model: ["Natural", "Bright", "Deep", "Warm", "Sharp", "Quiet"];
-        current-index <=> root.index;
-        selected(_) => { root.save(); }
-    }
-}
-
-component SoundSelect inherits VerticalLayout {
-    in property <bool> mouse;
-    in property <bool> active;
-    in property <[string]> names;
-    in-out property <int> index;
-    private property <string> device: root.mouse ? "Mouse & trackpad" : "Keyboard";
-    callback activate();
-    callback pick(int);
-    spacing: 4px;
-    horizontal-stretch: 1;
-    device-label := Control {
-        label: "Preview and tune " + root.device;
-        height: 26px;
-        border-radius: 8px;
-        activate => { root.activate(); }
-        Path {
-            x: 8px; width: 19px; height: 19px;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            stroke: root.active || device-label.hovered ? Theme.orange : Theme.secondary;
-            animate stroke { duration: Theme.hover-time; easing: ease-out; }
-            stroke-width: 1.8px;
-            stroke-line-cap: round;
-            commands: root.mouse
-                ? "M5 9 A7 7 0 0 1 19 9 V15 A7 7 0 0 1 5 15 Z M12 6 V10"
-                : "M4 5 H20 Q22 5 22 7 V17 Q22 19 20 19 H4 Q2 19 2 17 V7 Q2 5 4 5 Z M6 9 h0.1 M10 9 h0.1 M14 9 h0.1 M18 9 h0.1 M6 12 h0.1 M10 12 h0.1 M14 12 h0.1 M18 12 h0.1 M9 15 h6";
-        }
-        Text {
-            x: 35px;
-            text: root.device;
-            font-size: 14px;
-            font-weight: 800;
-            color: Theme.text;
-            vertical-alignment: center;
-        }
-    }
-    SelectField {
-        label: root.device + " sound";
-        sound-picker: true;
-        enabled: root.names.length > 0;
-        model: root.names;
-        current-index <=> root.index;
-        selected(_) => {
-            root.activate();
-            root.pick(self.current-index);
-        }
+        current-index: root.index;
+        selected(i) => { root.index = i; root.save(); }
     }
 }
 
@@ -636,10 +667,10 @@ component Trackpad inherits Rectangle {
     height: 178px;
     border-radius: 16px;
     border-width: 2px;
-    border-color: #434343;
-    background: @linear-gradient(155deg, #303030, #1b1b1b);
+    border-color: Theme.text;
+    background: white;
     drop-shadow-blur: 12px;
-    drop-shadow-color: #0008;
+    drop-shadow-color: #0002;
     drop-shadow-offset-y: 5px;
     VerticalLayout {
         padding: 8px;
@@ -651,7 +682,7 @@ component Trackpad inherits Rectangle {
                 enabled: root.enabled;
                 preview-id: 310 + i;
                 width: 116px;
-                background: self.down ? #64321e : self.hovered ? #ffffff10 : transparent;
+                background: self.down ? Theme.edge : self.hovered ? Theme.hover : transparent;
                 activate => { root.preview(i, false); root.preview(i, true); }
                 VerticalLayout {
                     alignment: center;
@@ -662,7 +693,7 @@ component Trackpad inherits Rectangle {
                         for finger in (i + 1): Rectangle {
                             width: 15px; height: 22px;
                             border-radius: 8px;
-                            background: Theme.orange;
+                            background: Theme.accent;
                         }
                     }
                     Text {
@@ -675,7 +706,7 @@ component Trackpad inherits Rectangle {
                 }
             }
         }
-        Rectangle { height: 1px; background: #ffffff25; }
+        Rectangle { height: 1px; background: Theme.edge; }
         HorizontalLayout {
             height: 40px;
             spacing: 4px;
@@ -688,7 +719,7 @@ component Trackpad inherits Rectangle {
                 Path {
                     width: 18px; height: 18px;
                     viewbox-width: 24; viewbox-height: 24;
-                    stroke: parent.hovered ? Theme.orange : Theme.secondary;
+                    stroke: parent.hovered ? Theme.accent : Theme.text;
                     stroke-width: 2px;
                     stroke-line-cap: round;
                     stroke-line-join: round;
@@ -705,7 +736,6 @@ component MousePad inherits Rectangle {
     callback preview(int, bool);
 
     border-radius: 16px;
-    background: #0e0e0e;
     HorizontalLayout {
         alignment: center;
         spacing: 32px;
@@ -714,16 +744,16 @@ component MousePad inherits Rectangle {
             height: 162px;
             cross-axis-self-alignment: center;
             border-radius: 56px;
-            background: #050505;
+            background: Theme.text;
             drop-shadow-blur: 12px;
-            drop-shadow-color: #0006;
+            drop-shadow-color: #0002;
             drop-shadow-offset-y: 5px;
             Rectangle {
                 x: 5px; y: 77px;
                 width: 116px; height: 79px;
                 border-bottom-left-radius: 51px;
                 border-bottom-right-radius: 51px;
-                background: @linear-gradient(180deg, #363636, #1b1b1b);
+                background: Theme.key-light;
                 Penguin { width: 34px; height: 34px; }
             }
             for title[i] in ["L", "R"]: Rectangle {
@@ -731,7 +761,7 @@ component MousePad inherits Rectangle {
                 width: 56px; height: 68px;
                 border-top-left-radius: i == 0 ? 50px : 3px;
                 border-top-right-radius: i == 1 ? 50px : 3px;
-                background: pad.pressed ? Theme.orange.darker(20%) : pad.has-hover ? Theme.orange : #383838;
+                background: pad.pressed ? Theme.accent.darker(10%) : pad.has-hover ? Theme.accent : white;
                 animate background {
                     delay: pad.has-hover && !pad.pressed ? Theme.hover-delay : 0ms;
                     duration: pad.pressed ? 60ms : Theme.hover-time;
@@ -763,9 +793,9 @@ component MousePad inherits Rectangle {
                 x: 52px; y: 23px;
                 width: 22px; height: 38px;
                 border-width: 3px; border-radius: 11px;
-                border-color: #090909;
-                background: wheel.pressed ? Theme.orange.darker(20%)
-                    : wheel.has-hover ? Theme.orange.brighter(22%) : Theme.orange;
+                border-color: Theme.text;
+                background: wheel.pressed ? Theme.accent.darker(20%)
+                    : wheel.has-hover ? Theme.accent.brighter(12%) : Theme.accent;
                 animate background {
                     delay: wheel.has-hover && !wheel.pressed ? Theme.hover-delay : 0ms;
                     duration: wheel.pressed ? 60ms : Theme.hover-time;
@@ -799,7 +829,9 @@ component MousePad inherits Rectangle {
                 enabled: root.enabled;
                 height: 36px;
                 border-radius: 9px;
-                background: self.down ? #452115 : self.hovered ? #343434 : #222;
+                border-width: 1.5px;
+                border-color: self.focused ? Theme.accent : Theme.text;
+                background: self.down ? Theme.accent : self.hovered ? Theme.hover : white;
                 activate => { root.preview(i+2, false); }
                 Text {
                     text: title;
@@ -818,12 +850,12 @@ export component AppWindow inherits Window {
     title: "Ticky";
     icon: Theme.logo;
     default-font-family: "Geist";
-    preferred-width: 984px;
-    preferred-height: 640px;
+    preferred-width: 1008px;
+    preferred-height: 600px;
     min-width: 750px;
     min-height: 600px;
     private property <bool> compact: root.height < 710px;
-    background: #000000;
+    background: Theme.paper;
 
     in-out property <int> page;
     in-out property <bool> keyboard-on: true;
@@ -849,6 +881,7 @@ export component AppWindow inherits Window {
     in-out property <int> current-mouse;
     in-out property <bool> editing-mouse;
     in property <[string]> sound-names;
+    in property <bool> full-size-keyboard: false;
     in property <[KeyInfo]> keys;
     private property <int> selected-index: root.editing-mouse ? root.current-mouse : root.current-pack;
     private property <string> pack-name: root.has-pack ? root.sound-names[root.selected-index] : "";
@@ -890,11 +923,12 @@ export component AppWindow inherits Window {
     callback quit-app();
 
     init => {
-        Palette.color-scheme = ColorScheme.dark;
+        Palette.color-scheme = ColorScheme.light;
     }
 
     private property <bool> has-pack: root.sound-names.length > 0;
     private property <bool> live: root.sound-enabled && !root.muted;
+    private property <length> gutter: root.compact ? 24px : 32px;
     forward-focus: shortcuts;
     shortcuts := FocusScope {
         key-pressed(e) => {
@@ -905,13 +939,37 @@ export component AppWindow inherits Window {
             }
             return reject;
         }
+        // The black header continues behind the switch, then curves up around the picker.
+        Rectangle {
+            x: 0; y: 0;
+            width: parent.width;
+            height: toolbar.y;
+            background: black;
+        }
+        Rectangle {
+            x: 0; y: toolbar.y;
+            width: root.gutter + devices.width + 20px;
+            height: toolbar.height;
+            background: black;
+            border-bottom-left-radius: 24px;
+            border-bottom-right-radius: 36px;
+            Rectangle {
+                x: parent.width; y: 0;
+                width: 36px; height: 36px;
+                background: black;
+                Rectangle {
+                    background: Theme.paper;
+                    border-top-left-radius: self.width;
+                }
+            }
+        }
         VerticalLayout {
             x: 0;
             y: 0;
             width: 100%;
             height: 100%;
-            padding-left: root.compact ? 24px : 32px;
-            padding-right: root.compact ? 24px : 32px;
+            padding-left: root.gutter;
+            padding-right: root.gutter;
             padding-top: root.compact ? 10px : 18px;
             padding-bottom: root.compact ? 12px : 20px;
             spacing: root.compact ? 10px : 18px;
@@ -925,12 +983,13 @@ export component AppWindow inherits Window {
                         font-size: 26px;
                         letter-spacing: -1px;
                         font-weight: 800;
-                        color: Theme.text;
+                        color: white;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
                     }
                     SwitchRow {
                         width: 138px;
+                        on-black: true;
                         label: root.live ? "Sounds on" : "Sounds off";
                         checked: root.live;
                         cross-axis-self-alignment: center;
@@ -942,6 +1001,7 @@ export component AppWindow inherits Window {
                     }
                     Control {
                         width: 36px;
+                        on-black: true;
                         height: 36px;
                         cross-axis-self-alignment: center;
                         label: "Open Ticky on GitHub";
@@ -950,12 +1010,13 @@ export component AppWindow inherits Window {
                             width: 22px;
                             height: 22px;
                             source: @image-url("../assets/logo/mark-github-24.svg");
-                            colorize: parent.hovered ? Theme.orange : Theme.text;
+                            colorize: parent.hovered ? Theme.accent : white;
                             animate colorize { duration: Theme.hover-time; easing: ease-out; }
                         }
                     }
                     Control {
                         width: 36px;
+                        on-black: true;
                         height: 36px;
                         cross-axis-self-alignment: center;
                         label: "More options";
@@ -964,7 +1025,7 @@ export component AppWindow inherits Window {
                             width: 3px; height: 3px;
                             border-radius: 1.5px;
                             y: 10px + 7px * n;
-                            background: parent.hovered ? Theme.orange : Theme.text;
+                            background: parent.hovered ? Theme.accent : white;
                             animate background { duration: Theme.hover-time; easing: ease-out; }
                         }
                         more := ContextMenuArea {
@@ -982,52 +1043,59 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                HorizontalLayout {
-                    width: clamp(240px, root.width - 520px, 312px);
-                    height: 44px;
-                    spacing: 4px;
-                    for title[i] in ["Sounds", "Tuning", "Settings"]: Control {
-                        label: title;
-                        horizontal-stretch: 1;
-                        background: self.hovered ? Theme.raised : transparent;
-                        activate => { root.page = i; }
-                        Text {
-                            text: title;
-                            color: i == root.page || parent.hovered ? Theme.text : #aaa;
-                            animate color { duration: Theme.hover-time; easing: ease-out; }
-                            font-size: 15px;
-                            font-weight: i == root.page ? 750 : 600;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        if i == root.page: Rectangle {
-                            width: 26px;
-                            y: parent.height - 3px;
-                            height: 3px;
-                            border-radius: 1.5px;
-                            background: Theme.orange;
+                Rectangle {
+                    width: clamp(root.width - 520px, 240px, 360px);
+                    height: root.compact ? 44px : 50px;
+                    background: black;
+                    border-radius: 15px;
+                    HorizontalLayout {
+                        padding: 4px;
+                        spacing: 4px;
+                        for title[i] in ["Sounds", "Tuning", "Settings"]: Control {
+                            label: title;
+                            horizontal-stretch: 1;
+                            border-width: 1.5px;
+                            border-color: self.hovered || self.focused ? white : transparent;
+                            background: self.down ? #393939 : i == root.page ? #222 : transparent;
+                            activate => { root.page = i; }
+                            Text {
+                                text: title;
+                                color: white;
+                                font-size: 15px;
+                                font-weight: i == root.page ? 650 : 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
                         }
                     }
                 }
             }
-            HorizontalLayout {
+            toolbar := HorizontalLayout {
                 height: 72px;
-                spacing: 18px;
-                SoundSelect {
-                    mouse: false;
-                    active: !root.editing-mouse;
-                    names: root.sound-names;
-                    index <=> root.current-pack;
-                    activate => { root.choose-device(false); root.page = 0; }
-                    pick(i) => { root.select-pack(i); }
+                spacing: 10px;
+                devices := SelectField {
+                    width: clamp(root.width * 0.28, 250px, 300px);
+                    cross-axis-self-alignment: center;
+                    label: "Input device";
+                    model: ["Keyboard", "Mouse & trackpad"];
+                    icons: [
+                        "M4 5 H20 Q22 5 22 7 V17 Q22 19 20 19 H4 Q2 19 2 17 V7 Q2 5 4 5 Z M6 9 h0.1 M10 9 h0.1 M14 9 h0.1 M18 9 h0.1 M6 12 h0.1 M10 12 h0.1 M14 12 h0.1 M18 12 h0.1 M9 15 h6",
+                        "M5 9 A7 7 0 0 1 19 9 V15 A7 7 0 0 1 5 15 Z M12 6 V10",
+                    ];
+                    current-index: root.editing-mouse ? 1 : 0;
+                    selected(i) => {
+                        if i != self.current-index { root.choose-device(i == 1); }
+                    }
                 }
-                SoundSelect {
-                    mouse: true;
-                    active: root.editing-mouse;
-                    names: root.sound-names;
-                    index <=> root.current-mouse;
-                    activate => { root.choose-device(true); root.page = 0; }
-                    pick(i) => { root.select-pack(i); }
+                Rectangle { horizontal-stretch: 1; }
+                SelectField {
+                    width: clamp(root.width * 0.33, 240px, 360px);
+                    cross-axis-self-alignment: center;
+                    label: root.editing-mouse ? "Mouse & trackpad sound" : "Keyboard sound";
+                    sound-picker: true;
+                    model: root.sound-names;
+                    current-index: root.selected-index;
+                    selected(i) => { root.select-pack(i); }
                 }
             }
             Rectangle {
@@ -1048,8 +1116,9 @@ export component AppWindow inherits Window {
                             preview(button,up) => { root.preview-mouse(button,up); }
                         }
                         if !root.editing-mouse: Keyboard {
-                            x: 0; y: 0;
-                            width: 100%;
+                            full-size: root.full-size-keyboard;
+                            x: 8px - root.gutter; y: 0;
+                            width: root.width - 16px;
                             height: 100%;
                             keys: root.keys;
                             enabled: root.connected && root.has-pack;
@@ -1063,7 +1132,7 @@ export component AppWindow inherits Window {
                         font-size: 13px;
                         horizontal-alignment: center;
                         vertical-alignment: center;
-                        color: #bdbab9;
+                        color: Theme.secondary;
                         overflow: elide;
                     }
                 }
@@ -1168,7 +1237,7 @@ export component AppWindow inherits Window {
                                     Text { text: "Audio output"; font-size: 14px; font-weight: 650; color: Theme.text; }
                                     Text {
                                         text: (root.fallback && root.connected ? "Fallback · " : "") + root.output-name;
-                                        color: root.connected && !root.fallback ? Theme.secondary : Theme.orange;
+                                        color: root.connected && !root.fallback ? Theme.secondary : #a0391d;
                                         font-size: 12px;
                                         overflow: elide;
                                     }
@@ -1178,11 +1247,14 @@ export component AppWindow inherits Window {
                                 width: settings.column-width;
                                 padding-left: 8px;
                                 padding-right: 8px;
-                                device := SelectField {
+                                SelectField {
                                     label: "Audio output";
                                     model: root.output-devices;
-                                    current-index <=> root.output-device-index;
-                                    selected(name) => { root.select-output(device.current-index, name); }
+                                    current-index: root.output-device-index;
+                                    selected(i) => {
+                                        root.output-device-index = i;
+                                        root.select-output(i, root.output-devices[i]);
+                                    }
                                 }
                             }
                         }
@@ -1242,7 +1314,7 @@ export component AppWindow inherits Window {
                         y: settings.y;
                         width: 1px;
                         height: settings.height;
-                        background: #383838;
+                        background: Theme.edge;
                     }
                 }
             }
@@ -1264,15 +1336,13 @@ export component AppWindow inherits Window {
         y: 12px;
         width: min(root.width - 48px, message.preferred-width + 32px);
         height: message.preferred-height + 20px;
-        background: #222;
-        border-radius: 10px;
-        border-width: 1px;
-        border-color: #595959;
+        background: Theme.text;
+        border-radius: 12px;
         message := Text {
             width: parent.width - 32px;
             text: root.notice;
             font-size: 14px;
-            color: Theme.text;
+            color: white;
             wrap: word-wrap;
             horizontal-alignment: center;
         }
