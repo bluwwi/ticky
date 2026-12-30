@@ -1,8 +1,8 @@
 # Ticky sound packs
 
-Choose a sound from either the **Keyboard** or **Mouse & trackpad** dropdown. Each list shows all 73 sounds. Click the device label above a list to switch the preview and tuning controls while keeping its current sound. Both menus start on Orange.
+Select **Keyboard** or **Mouse & trackpad** from the device menu on the left. Use the sound menu on the right to choose a sound for that device. The Windows installer includes 60 clips from [Kenney’s Interface Sounds](https://kenney.nl/assets/interface-sounds). Both devices start on Clack in a fresh install. See the [effect credits](assets/packs/effects/CREDITS.md).
 
-Orange includes dedicated keyboard and mouse recordings. The 12 imported keyboard profiles use different keys for mouse buttons and wheel directions. The other 60 choices are short clips from [Kenney’s Interface Sounds](https://kenney.nl/assets/interface-sounds). See the [effect credits](assets/packs/effects/CREDITS.md).
+The full development checkout also includes Orange and the 12 imported keyboard profiles listed below. These 13 optional packs are excluded from the installer.
 
 ## Mouse and trackpad
 
@@ -12,13 +12,13 @@ Live playback follows the clicks and wheel messages [Windows sends for trackpad 
 
 ## Background playback
 
-Closing Ticky with **X**, **Alt+F4** or **More options (⋮) → Hide to tray** keeps the input sounds running for this Windows session. Click the Ticky icon in the notification area or launch Ticky again to reopen the same window. Use **Sounds off** to pause live playback. To stop the process, use **Task Manager → Ticky → End task**.
+Closing Ticky with **X**, **Alt+F4** or **More options (⋮) → Hide to tray** keeps the input sounds running for this Windows session. Click the Ticky icon in the notification area or launch Ticky again to reopen the same window. Use **Sounds off** to pause live playback. To stop the process, use **More options (⋮) → Quit Ticky**.
 
 The on-screen keys move when you click them or type with Ticky focused. Keyboard, mouse and scroll sounds also work over the app window. Preview controls play their assigned sound without an extra mouse click.
 
 ## Controls
 
-- **Ctrl+P** or **More options → Preview sound** plays the A key or a left click for the selected device. Click any of the 104 keys, including Home, PgUp, PgDn and the numeric keypad, or use the on-screen mouse to try other inputs. The Sounds switch pauses live input while leaving previews available.
+- **Ctrl+P** or **More options → Preview sound** plays the A key or a left click for the selected device. Click any of the 68 on-screen keys, or use the mouse preview to try other inputs. Pressing a physical key outside the 65% layout still plays its sound. The Sounds switch pauses live input while leaving previews available.
 - **Settings → Audio output** routes all sounds to the same endpoint. Automatic follows the Windows default. A pinned device can fall back to the default until it reconnects.
 - **Tuning** saves tone, pitch and stereo width separately for each sound on each device. Reset tuning affects only that combination. Fast typing smoothing applies to the keyboard.
 - **Settings** has separate switches for keyboard sounds, clicks and taps, and scroll ticks. Release sounds apply to keys and buttons. Click and scroll styles modify the selected mouse sound. Start minimized opens the app minimized on the Windows taskbar.
