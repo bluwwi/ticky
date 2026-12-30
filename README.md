@@ -3,20 +3,20 @@
 </p>
 
 <p align="center">
-  <strong><a href="#run-on-windows">Get started</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/bluwwi/ticky/releases/latest">Download for Windows</a></strong> &nbsp; · &nbsp;
   <a href="SOUND_PACKS.md">Sound library</a> &nbsp; · &nbsp;
   <a href="#shortcuts">Shortcuts</a> &nbsp; · &nbsp;
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
 
-**Ticky** gives each keystroke, click and scroll a sound. Pick one of **73 sounds** for your keyboard and another for your mouse and trackpad. Adjust their volumes independently, then close the window and keep typing.
+**Ticky** gives each keystroke, click and scroll a sound. Pick one of **60 sounds** for your keyboard and another for your mouse and trackpad. Adjust their volumes independently, then close the window and keep typing.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/ticky.png"><img src="docs/ticky.png" width="100%" alt="Ticky’s 104-key keyboard with square keys and orange highlights"></a>
+      <a href="docs/ticky.png"><img src="docs/ticky.png" width="100%" alt="Ticky’s compact 68-key keyboard with orange highlights"></a>
       <br><strong>Keyboard</strong><br>
-      Type with Ticky in focus or click any of the 104 keys. Try the spacebar, then compare the two Enter keys.
+      Try the 65% keyboard with arrow keys and a navigation column. Your physical function keys and numpad still play sounds.
     </td>
     <td width="50%" valign="top">
       <a href="docs/pointer.png"><img src="docs/pointer.png" width="100%" alt="Mouse buttons, trackpad tap zones and four scroll directions"></a>
@@ -26,7 +26,7 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/tuning.png"><img src="docs/tuning.png" width="100%" alt="Orange sliders for tone, pitch and stereo width"></a>
+      <a href="docs/tuning.png"><img src="docs/tuning.png" width="100%" alt="Sliders for tone, pitch and stereo width"></a>
       <br><strong>Tuning</strong><br>
       Shape the tone, pitch and stereo width. Ticky remembers each sound’s settings separately for keyboard and pointer.
     </td>
@@ -38,7 +38,14 @@
   </tr>
 </table>
 
-## Run on Windows
+## Install on Windows
+
+Download [Ticky 0.1.0 for Windows x64](https://github.com/bluwwi/ticky/releases/download/v0.1.0/Ticky-0.1.0-windows-x64-setup.exe) and run the installer. Setup installs for your Windows account and adds Ticky to the Start menu. Starting with Windows is optional. The installer is unsigned. A SHA-256 checksum is available on the [release page](https://github.com/bluwwi/ticky/releases/tag/v0.1.0).
+
+> [!TIP]
+> **Try Clack + Pebble.** Choose **Keyboard** from the device menu and **Clack** from the sound menu. Switch to **Mouse & trackpad** and choose **Pebble**. Press **Ctrl+P** to hear the selected sound.
+
+## Build from source
 
 Ticky is a native Windows app built with Rust and Slint. To build it from source, install [Git](https://git-scm.com/download/win), [Rust](https://rustup.rs/) and the **Desktop development with C++** workload in [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/). Open PowerShell and run the following commands.
 
@@ -48,10 +55,7 @@ cd ticky
 cargo run --locked
 ```
 
-The sound library comes with the repository. For an optimized build, run `cargo build --release --locked`. If you move `target\release\ticky.exe`, copy `assets\packs` next to it as a folder named `packs`.
-
-> [!TIP]
-> **Try Orange + Pebble.** Choose **Orange** for the keyboard and **Pebble** for the mouse and trackpad. Press the spacebar a few times, then lower **Pointer volume** until the scroll ticks sit just behind your typing.
+To build the Windows installer and check its contents, follow the [packaging instructions](installer/README.md). The installer and release source archives include the 60 CC0 effects. A local checkout with all optional packs can offer 73 sounds.
 
 ## Shortcuts
 
@@ -61,7 +65,7 @@ With Ticky in focus, use these shortcuts to preview, save and hide the window.
 | :---: | :---: | :---: |
 | <kbd>Ctrl</kbd> + <kbd>P</kbd> | <kbd>Ctrl</kbd> + <kbd>S</kbd> | <kbd>Ctrl</kbd> + <kbd>Q</kbd> |
 
-**Closing the window keeps Ticky running.** Click the penguin in the Windows notification area or launch Ticky again to reopen it. Use **Sounds off** to pause live playback. To stop the app, select **Ticky → End task** in Task Manager.
+**Closing the window keeps Ticky running.** Click the penguin in the Windows notification area or launch Ticky again to reopen it. Use **Sounds off** to pause live playback. To exit completely, choose **More options (⋮) → Quit Ticky**. Quit before upgrading or removing the app from Windows Settings.
 
 ## Troubleshooting
 
@@ -95,6 +99,6 @@ Settings live in `%APPDATA%\Ticky\config.toml`. Choose **More options → Open p
 
 ## Credits
 
-The library combines [Orange](assets/packs/orange/pack.toml), [12 keyboard profiles](SOUND_PACKS.md#imported-keyboard-profiles) and [60 interface effects by Kenney](assets/packs/effects/CREDITS.md). Orange is marked for personal use only. The imported profiles came without redistribution permission. Read the [sound pack notes](SOUND_PACKS.md#rebuilding-the-banks) before sharing a build with audio.
+The installer includes [60 interface effects by Kenney](assets/packs/effects/CREDITS.md). The repository also contains optional packs with separate usage restrictions. See the [sound pack notes](SOUND_PACKS.md#rebuilding-the-banks).
 
-Ticky uses [Geist Sans](assets/fonts/Geist-OFL.txt) and the [GitHub mark from Octicons](assets/logo/octicons-LICENSE).
+Ticky uses [Geist Sans and Geist Mono](assets/fonts/Geist-OFL.txt) and the [GitHub mark from Octicons](assets/logo/octicons-LICENSE).
