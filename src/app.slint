@@ -660,189 +660,237 @@ component StylePicker inherits VerticalLayout {
     }
 }
 
+// The buttons follow the shell artwork, including the two thumb switches.
+component MouseButton inherits Rectangle {
+    in property <string> label;
+    in property <int> button;
+    in property <bool> enabled;
+    callback preview(int, bool);
+    accessible-role: AccessibleRole.button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { root.tap(); }
+    forward-focus: focus;
+    out property <bool> active: area.has-hover || focus.has-focus;
+    background: area.pressed ? #ff602a66 : root.active ? #ff602a25 : transparent;
+    animate background { duration: area.pressed ? 40ms : 130ms; }
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Theme.accent;
+    function tap() {
+        if root.enabled {
+            root.preview(root.button, false);
+            root.preview(root.button, true);
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " { root.tap(); return accept; }
+            return reject;
+        }
+    }
+    area := TouchArea {
+        changed has-hover => { PreviewArea.hover(300 + root.button, self.has-hover); }
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left {
+                if e.kind == PointerEventKind.down { root.preview(root.button, false); }
+                if e.kind == PointerEventKind.up { root.preview(root.button, true); }
+            }
+        }
+    }
+}
+
+component MouseShell inherits Rectangle {
+    in property <bool> enabled;
+    callback preview(int, bool);
+    width: 214px;
+    height: 270px;
+    out property <string> action: wheel.active ? wheel.label
+        : left-key.active ? left-key.label : right-key.active ? right-key.label
+        : back.active ? back.label : forward.active ? forward.label : "Mouse";
+
+    Rectangle {
+        x: 15px; y: 28px; width: 182px; height: 227px;
+        border-radius: 78px;
+        background: #222222;
+        drop-shadow-offset-y: 7px;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #27211842;
+    }
+    Image {
+        source: @image-url("../assets/mouse.svg");
+        width: 100%; height: 100%;
+    }
+    Text {
+        x: 54px; y: 186px; width: 120px; height: 28px;
+        text: "Ticky";
+        font-family: "Geist Mono";
+        font-size: 17px;
+        font-weight: 700;
+        letter-spacing: -0.7px;
+        color: #979794;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    left-key := MouseButton {
+        x: 39px; y: 11px; width: 76px; height: 104px;
+        border-top-left-radius: 59px; border-bottom-right-radius: 10px;
+        label: "Left click"; button: 0;
+        enabled: root.enabled;
+        preview(b, up) => { root.preview(b, up); }
+    }
+    right-key := MouseButton {
+        x: 117px; y: 11px; width: 76px; height: 104px;
+        border-top-right-radius: 59px; border-bottom-left-radius: 10px;
+        label: "Right click"; button: 1;
+        enabled: root.enabled;
+        preview(b, up) => { root.preview(b, up); }
+    }
+    wheel := MouseButton {
+        x: 100px; y: 32px; width: 31px; height: 64px;
+        border-radius: 15px;
+        label: "Middle click"; button: 2;
+        enabled: root.enabled;
+        preview(b, up) => { root.preview(b, up); }
+    }
+    back := MouseButton {
+        x: 10px; y: 117px; width: 29px; height: 40px;
+        border-radius: 9px;
+        label: "Back"; button: 3;
+        enabled: root.enabled;
+        preview(b, up) => { root.preview(b, up); }
+    }
+    forward := MouseButton {
+        x: 10px; y: 77px; width: 29px; height: 40px;
+        border-radius: 9px;
+        label: "Forward"; button: 4;
+        enabled: root.enabled;
+        preview(b, up) => { root.preview(b, up); }
+    }
+}
+
 component Trackpad inherits Rectangle {
     in property <bool> enabled;
     callback preview(int, bool);
-
-    width: 252px;
-    height: 178px;
-    border-radius: 16px;
-    border-width: 2px;
-    border-color: Theme.text;
-    background: white;
-    drop-shadow-blur: 12px;
-    drop-shadow-color: #0002;
-    drop-shadow-offset-y: 5px;
-    VerticalLayout {
-        padding: 8px;
-        spacing: 6px;
-        HorizontalLayout {
-            spacing: 4px;
-            for title[i] in ["Tap", "Two-finger tap"]: Control {
-                label: title;
-                enabled: root.enabled;
-                preview-id: 310 + i;
-                width: 116px;
-                background: self.down ? Theme.edge : self.hovered ? Theme.hover : transparent;
-                activate => { root.preview(i, false); root.preview(i, true); }
-                VerticalLayout {
-                    alignment: center;
-                    spacing: 12px;
-                    HorizontalLayout {
+    width: 364px;
+    height: 246px;
+    border-radius: 23px;
+    background: @linear-gradient(90deg, #aaa9a5, #e0e0dc 5%, #c7c7c3 35%, #e1e1de 96%, #9b9b97);
+    border-width: 1px;
+    border-color: #aaa9a5;
+    drop-shadow-blur: 15px;
+    drop-shadow-color: #27211836;
+    drop-shadow-offset-y: 7px;
+    Rectangle {
+        x: 1px; y: 0px; width: parent.width - 2px; height: parent.height - 6px;
+        border-radius: 22px;
+        background: @linear-gradient(155deg, #fff, #efefed);
+        border-color: #c4c4bf;
+        border-width: 1px;
+        VerticalLayout {
+            padding: 12px;
+            HorizontalLayout {
+                for title[i] in ["Tap", "Two-finger tap"]: Control {
+                    label: title;
+                    enabled: root.enabled;
+                    preview-id: 310 + i;
+                    horizontal-stretch: 1;
+                    border-radius: 14px;
+                    background: self.down ? #ff602a25 : self.hovered ? #00000008 : transparent;
+                    activate => { root.preview(i, false); root.preview(i, true); }
+                    VerticalLayout {
                         alignment: center;
-                        spacing: 5px;
-                        for finger in (i + 1): Rectangle {
-                            width: 15px; height: 22px;
-                            border-radius: 8px;
-                            background: Theme.accent;
+                        spacing: 13px;
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 4px;
+                            for finger in (i + 1): Rectangle {
+                                width: 20px; height: 31px;
+                                border-radius: 10px;
+                                border-width: 1.5px;
+                                border-color: #52524f;
+                                Rectangle {
+                                    y: 5px; width: 10px; height: 10px;
+                                    border-radius: 5px;
+                                    background: Theme.accent;
+                                }
+                            }
                         }
-                    }
-                    Text {
-                        text: title;
-                        font-size: 13px;
-                        font-weight: 650;
-                        color: Theme.text;
-                        horizontal-alignment: center;
+                        Text {
+                            text: title;
+                            font-size: 14px; font-weight: 550;
+                            color: #464644;
+                            horizontal-alignment: center;
+                        }
                     }
                 }
             }
-        }
-        Rectangle { height: 1px; background: Theme.edge; }
-        HorizontalLayout {
-            height: 40px;
-            spacing: 4px;
-            for direction[i] in ["up", "down", "left", "right"]: Control {
-                label: "Scroll " + direction;
-                enabled: root.enabled;
-                preview-id: 312 + i;
-                horizontal-stretch: 1;
-                activate => { root.preview(5 + i, false); }
-                Path {
-                    width: 18px; height: 18px;
-                    viewbox-width: 24; viewbox-height: 24;
-                    stroke: parent.hovered ? Theme.accent : Theme.text;
-                    stroke-width: 2px;
-                    stroke-line-cap: round;
-                    stroke-line-join: round;
-                    commands: ["M12 20V4 M5 11L12 4L19 11", "M12 4V20 M5 13L12 20L19 13",
-                        "M20 12H4 M11 5L4 12L11 19", "M4 12H20 M13 5L20 12L13 19"][i];
+            Rectangle {
+                height: 1px;
+                Rectangle { width: parent.width - 32px; height: 1px; background: #00000015; }
+            }
+            HorizontalLayout {
+                height: 58px;
+                padding-top: 6px;
+                for direction[i] in ["up", "down", "left", "right"]: Control {
+                    label: "Scroll " + direction;
+                    enabled: root.enabled;
+                    preview-id: 312 + i;
+                    horizontal-stretch: 1;
+                    background: self.down ? #ff602a25 : self.hovered ? #00000008 : transparent;
+                    activate => { root.preview(5 + i, false); }
+                    Path {
+                        width: 20px; height: 20px;
+                        viewbox-width: 24; viewbox-height: 24;
+                        stroke: parent.hovered ? Theme.accent : #464644;
+                        stroke-width: 1.8px;
+                        stroke-line-cap: round;
+                        stroke-line-join: round;
+                        commands: ["M12 20V4 M5 11L12 4L19 11", "M12 4V20 M5 13L12 20L19 13",
+                            "M20 12H4 M11 5L4 12L11 19", "M4 12H20 M13 5L20 12L13 19"][i];
+                    }
                 }
             }
         }
     }
 }
 
+component DeviceCaption inherits Text {
+    y: 280px; height: 24px;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    font-family: "Geist Mono";
+    font-size: 14px;
+    font-weight: 550;
+    color: Theme.secondary;
+}
+
 component MousePad inherits Rectangle {
     in property <bool> enabled;
     callback preview(int, bool);
-
-    border-radius: 16px;
     HorizontalLayout {
+        height: 304px;
         alignment: center;
-        spacing: 32px;
+        spacing: clamp(root.width * 0.10, 48px, 120px);
         Rectangle {
-            width: 126px;
-            height: 162px;
-            cross-axis-self-alignment: center;
-            border-radius: 56px;
-            background: Theme.text;
-            drop-shadow-blur: 12px;
-            drop-shadow-color: #0002;
-            drop-shadow-offset-y: 5px;
-            Rectangle {
-                x: 5px; y: 77px;
-                width: 116px; height: 79px;
-                border-bottom-left-radius: 51px;
-                border-bottom-right-radius: 51px;
-                background: Theme.key-light;
-                Penguin { width: 34px; height: 34px; }
-            }
-            for title[i] in ["L", "R"]: Rectangle {
-                x: 5px + i * 60px; y: 5px;
-                width: 56px; height: 68px;
-                border-top-left-radius: i == 0 ? 50px : 3px;
-                border-top-right-radius: i == 1 ? 50px : 3px;
-                background: pad.pressed ? Theme.accent.darker(10%) : pad.has-hover ? Theme.accent : white;
-                animate background {
-                    delay: pad.has-hover && !pad.pressed ? Theme.hover-delay : 0ms;
-                    duration: pad.pressed ? 60ms : Theme.hover-time;
-                    easing: ease-out;
-                }
-                accessible-role: button;
-                accessible-label: i == 0 ? "Left click" : "Right click";
-                accessible-action-default => { root.preview(i,false); }
-                Text {
-                    y: 34px; height: 20px;
-                    text: title;
-                    font-size: 13px; font-weight: 800;
-                    color: Theme.text;
-                    horizontal-alignment: center;
-                }
-                pad := TouchArea {
-                    changed has-hover => { PreviewArea.hover(300 + i, self.has-hover); }
-                    enabled: root.enabled;
-                    mouse-cursor: pointer;
-                    pointer-event(event) => {
-                        if event.button == PointerEventButton.left {
-                            if event.kind == PointerEventKind.down { root.preview(i,false); }
-                            if event.kind == PointerEventKind.up { root.preview(i,true); }
-                        }
-                    }
-                }
-            }
-            Rectangle {
-                x: 52px; y: 23px;
-                width: 22px; height: 38px;
-                border-width: 3px; border-radius: 11px;
-                border-color: Theme.text;
-                background: wheel.pressed ? Theme.accent.darker(20%)
-                    : wheel.has-hover ? Theme.accent.brighter(12%) : Theme.accent;
-                animate background {
-                    delay: wheel.has-hover && !wheel.pressed ? Theme.hover-delay : 0ms;
-                    duration: wheel.pressed ? 60ms : Theme.hover-time;
-                    easing: ease-out;
-                }
-                for n in 4: Rectangle {
-                    y: 10px + n * 6px;
-                    width: 10px; height: 2px;
-                    background: #0005;
-                }
-                wheel := TouchArea {
-                    changed has-hover => { PreviewArea.hover(302, self.has-hover); }
-                    enabled: root.enabled;
-                    mouse-cursor: pointer;
-                    clicked => { root.preview(2,false); }
-                }
-            }
-        }
-        Trackpad {
-            cross-axis-self-alignment: center;
-            enabled: root.enabled;
-            preview(button, up) => { root.preview(button, up); }
-        }
-        VerticalLayout {
-            width: 158px;
-            alignment: center;
-            spacing: 9px;
-            for title[i] in ["Middle click", "Back", "Forward", "Scroll up", "Scroll down"]: Control {
-                label: title;
-                preview-id: 303 + i;
+            width: 214px;
+            mouse := MouseShell {
+                y: 0;
                 enabled: root.enabled;
-                height: 36px;
-                border-radius: 9px;
-                border-width: 1.5px;
-                border-color: self.focused ? Theme.accent : Theme.text;
-                background: self.down ? Theme.accent : self.hovered ? Theme.hover : white;
-                activate => { root.preview(i+2, false); }
-                Text {
-                    text: title;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    font-size: 13px;
-                    font-weight: 650;
-                    color: Theme.text;
-                }
+                preview(button, up) => { root.preview(button, up); }
             }
+            DeviceCaption { text: mouse.action; }
+        }
+        Rectangle {
+            width: 364px;
+            Trackpad {
+                y: 12px;
+                enabled: root.enabled;
+                preview(button, up) => { root.preview(button, up); }
+            }
+            DeviceCaption { text: "Trackpad"; }
         }
     }
 }

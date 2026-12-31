@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="428" height="540" viewBox="0 0 214 270">
+  <defs>
+    <linearGradient id="edge" x2="1" y2=".15">
+      <stop stop-color="#37383a"/><stop offset=".1" stop-color="#171719"/>
+      <stop offset=".25" stop-color="#2d2d30"/><stop offset=".8" stop-color="#0f0f10"/>
+      <stop offset="1" stop-color="#363638"/>
+    </linearGradient>
+    <radialGradient id="palm" cx=".48" cy=".32" r=".69">
+      <stop stop-color="#ffffff"/><stop offset=".58" stop-color="#efefed"/>
+      <stop offset=".82" stop-color="#dfdfdc"/><stop offset=".94" stop-color="#c3c3c0"/>
+      <stop offset="1" stop-color="#989896"/>
+    </radialGradient>
+    <linearGradient id="left" x2="1" y2=".1">
+      <stop stop-color="#b4b4b1"/><stop offset=".09" stop-color="#d9d9d6"/>
+      <stop offset=".39" stop-color="#fafaf8"/><stop offset=".91" stop-color="#f8f8f6"/>
+      <stop offset="1" stop-color="#e7e7e4"/>
+    </linearGradient>
+    <linearGradient id="right" x2="1" y2=".1">
+      <stop stop-color="#e8e8e5"/><stop offset=".1" stop-color="#fafaf9"/>
+      <stop offset=".56" stop-color="#fff"/><stop offset=".92" stop-color="#e2e2df"/>
+      <stop offset="1" stop-color="#bdbdbb"/>
+    </linearGradient>
+    <linearGradient id="roller" x2="1" y2="0">
+      <stop stop-color="#a6310a"/><stop offset=".16" stop-color="#f84c11"/>
+      <stop offset=".62" stop-color="#ff7945"/><stop offset=".85" stop-color="#ff5e24"/>
+      <stop offset="1" stop-color="#c73c0d"/>
+    </linearGradient>
+    <linearGradient id="side" x2="1" y2=".1">
+      <stop stop-color="#737371"/><stop offset=".24" stop-color="#424243"/><stop offset="1" stop-color="#242426"/>
+    </linearGradient>
+    <pattern id="tread" width="18" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0H18" stroke="#8e270b" stroke-width="1.6"/><path d="M0 1H18" stroke="#ff996e" stroke-width=".7"/>
+    </pattern>
+  </defs>
+  <!-- The narrower top shell reveals the thumb rail on the left. -->
+  <path fill="#131315" d="M16 116Q8 19 105 15Q192 11 193 101L198 180Q202 253 106 258Q13 257 13 188Z"/>
+  <path fill="url(#edge)" d="M17 117C11 38 43 11 110 10C182 9 196 52 194 116L199 175C204 226 170 252 108 253C50 254 5 233 12 170Z"/>
+  <path fill="url(#side)" d="M18 96C19 62 27 37 56 25Q29 54 38 124C43 169 23 196 56 229Q9 211 15 168Z"/>
+  <path fill="none" stroke="#09090a" stroke-width="17" stroke-linecap="round" d="M28 87L26 147"/>
+  <path fill="url(#side)" stroke="#666667" d="M21 88Q21 80 29 80Q35 80 34 88L33 114H20ZM20 119H33L32 148Q31 154 24 153Q18 152 19 147Z"/>
+  <path fill="none" stroke="#dadad8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M24 99l3-4 3 4m-7 35 3 4 3-4"/>
+  <path fill="url(#palm)" d="M40 112Q112 126 192 112C192 137 201 160 199 182Q194 245 113 245C53 245 29 215 34 167Z"/>
+  <path fill="url(#left)" d="M40 110C32 44 45 10 114 10V90Q114 111 105 116Q70 115 40 110Z"/>
+  <path fill="url(#right)" d="M117 10C180 11 201 43 192 110Q155 116 126 116Q117 111 117 90Z"/>
+  <path fill="none" stroke="#fff" stroke-width="1.6" d="M44 61C49 27 76 13 112 12M120 12Q176 12 189 58M47 115Q116 128 186 115"/>
+  <rect x="101" y="32" width="29" height="64" rx="14.5" fill="#c6c6c3"/>
+  <rect x="102" y="33" width="27" height="61" rx="13.5" fill="#19191a"/>
+  <rect x="104" y="35" width="23" height="57" rx="11.5" fill="#070709"/>
+  <rect x="107" y="38" width="17" height="49" rx="8.5" fill="url(#roller)"/>
+  <rect x="108" y="40" width="15" height="45" rx="7" fill="url(#tread)"/>
+  <rect x="113" y="134" width="5" height="11" rx="2.5" fill="#c8c8c6"/>
+  <rect x="114" y="135" width="3" height="9" rx="1.5" fill="#ff602a"/>
+</svg>

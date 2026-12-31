@@ -325,30 +325,35 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     read_settings(&window, &mut config);
     render(910, 758);
     shortcut("p");
-    click(185., 385.);
-    click(675., 468.);
-    click(380., 390.);
-    click(493., 390.);
-    for x in [350., 410., 470., 530.] {
-        click(x, 483.);
+    assert_eq!(pointer.take(), [(0, false)]);
+    // Exercise the two main buttons, wheel, thumb rail and gesture surface.
+    for (width, height) in [(750, 600), (1008, 600), (1140, 640)] {
+        render(width, height);
+        let gap = (width as f32 - 48.) * 0.1;
+        let mouse_x = (width as f32 - 578. - gap) / 2.;
+        let top = 146. + (height as f32 - 224. - 304.) / 2.;
+        let trackpad_x = mouse_x + 214. + gap;
+        let mut expected_pointer = Vec::new();
+        for (button, x, y) in [
+            (0, 70., 65.),
+            (1, 160., 65.),
+            (2, 115., 65.),
+            (3, 25., 135.),
+            (4, 25., 97.),
+        ] {
+            click(mouse_x + x, top + y);
+            expected_pointer.extend([(button, false), (button, true)]);
+        }
+        for (button, x) in [(0, 95.), (1, 270.)] {
+            click(trackpad_x + x, top + 100.);
+            expected_pointer.extend([(button, false), (button, true)]);
+        }
+        for i in 0..4 {
+            click(trackpad_x + 55. + i as f32 * 84., top + 214.);
+            expected_pointer.push((5 + i, false));
+        }
+        assert_eq!(pointer.take(), expected_pointer);
     }
-    assert_eq!(
-        *pointer.borrow(),
-        [
-            (0, false),
-            (0, false),
-            (0, true),
-            (5, false),
-            (0, false),
-            (0, true),
-            (1, false),
-            (1, true),
-            (5, false),
-            (6, false),
-            (7, false),
-            (8, false)
-        ]
-    );
     assert_eq!(*previews.borrow(), expected);
     render(800, 710);
     render(910, 758);
