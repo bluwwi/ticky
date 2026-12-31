@@ -19,7 +19,7 @@ const questions = [
   },
   {
     question: "Why do I still hear sounds after closing Ticky?",
-    answer: "Closing the window hides Ticky in the Windows system tray. Click the penguin to reopen it, then select Sounds off to pause playback. To quit completely, end Ticky in Task Manager.",
+    answer: "Closing the window hides Ticky in the Windows system tray. Click the penguin to reopen it, then select Sounds off to pause playback. To exit before an update, open the three-dot menu and choose Quit Ticky.",
   },
 ];
 

@@ -4,7 +4,7 @@ The Ticky showcase uses Next.js, React and TypeScript. “Try the sound” has a
 
 Mouse clicks across the site use Lagoon. The sound level controls both keyboard and mouse playback and starts at 100%. Clicks are quieter on keycaps and sound selectors so you can hear the selected keyboard.
 
-Button uses Kenney’s [interface effect](../assets/packs/effects/CREDITS.md) (CC0). Mist, Custard and Lagoon use recordings from the desktop app. The source export did not include redistribution permission. Check the [sound pack notes](../SOUND_PACKS.md#rebuilding-the-banks) before publishing.
+Button uses Kenney’s [interface effect](../assets/packs/effects/CREDITS.md) (CC0). Mist, Custard and Lagoon use recordings from the desktop app. In the [desktop library](../SOUND_PACKS.md#imported-keyboard-profiles), the demo's Mist, Button and Custard keyboard sounds are called Topre, Button Click and Cream Linear.
 
 After changing the key order or recordings, run `bun scripts/prepare-sounds.ts` from this folder to rebuild the WAV files in `public/sounds`. Each Mist and Custard key has a 50 ms slot with its release starting at 36 ms. Fn uses the desktop Menu key recording.
 
@@ -26,4 +26,8 @@ bun run build
 bun run start
 ```
 
-The release button links to the latest [Ticky GitHub release](https://github.com/bluwwi/ticky/releases/latest).
+## Windows downloads
+
+Both **Download for Windows** buttons point to [Ticky-1.1.0-windows-x64-setup.exe](https://github.com/bluwwi/ticky/releases/download/v1.1/Ticky-1.1.0-windows-x64-setup.exe). The version badge and **GitHub releases** button open the [v1.1 release notes](https://github.com/bluwwi/ticky/releases/tag/v1.1).
+
+[Release links](src/release.ts) use the desktop version in `package.json`. A patch version of zero is omitted from the tag, so `1.1.0` maps to `v1.1`. Keep the full version in the installer filename.

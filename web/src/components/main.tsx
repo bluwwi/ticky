@@ -1,4 +1,6 @@
 import { FaGithub } from "react-icons/fa";
+import Image from "next/image";
+import { releaseTag, releaseUrl } from "@/release";
 import DownloadButton from "./DownloadButton";
 
 const Main = () => {
@@ -12,17 +14,27 @@ const Main = () => {
         <div className="flex items-center gap-2 sm:gap-4">
           <DownloadButton />
           <a
-            href="https://github.com/bluwwi/ticky"
-            aria-label="Ticky v1.02 on GitHub"
+            href={releaseUrl}
+            aria-label={`Ticky ${releaseTag} release on GitHub`}
             className="flex shrink-0 items-center gap-1.5 self-stretch rounded-2xl px-1 text-sm text-black hover:border-black border-2 border-black sm:gap-2 sm:px-3 sm:text-lg"
           >
             <FaGithub aria-hidden="true" className="size-6 sm:size-[33px]" />
-            <span>v1.02</span>
+            <span>{releaseTag}</span>
           </a>
         </div>
       </div>
 
-      <div className="border-2 border-black w-[70%] rounded-lg mt-18 aspect-video p-2"></div>
+      <div className="mt-18 w-[90%] max-w-[1008px] overflow-hidden rounded-2xl border-2 border-black sm:w-[70%]">
+        <Image
+          src="/previews/keyboard.png"
+          alt="Ticky for Windows with the Penguin keyboard and its volume control"
+          width={1008}
+          height={600}
+          sizes="(max-width: 640px) 90vw, (max-width: 1440px) 70vw, 1008px"
+          className="h-auto w-full"
+          preload
+        />
+      </div>
 
     </div>
   )

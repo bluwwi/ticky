@@ -1,4 +1,5 @@
 import DownloadButton from "./DownloadButton";
+import { releaseUrl } from "@/release";
 
 export default function About() {
   return (
@@ -27,19 +28,19 @@ export default function About() {
 
         <h3 id="features">Find your sound</h3>
         <p>
-          Today there are 73 sounds to mix and match. Try Mist for a soft tap
-          on the keys and Pebble for a crisp mouse click. You can tune the
+          There are 71 sounds to mix and match. Ticky starts with Penguin
+          for the keyboard and Custard for the mouse. You can tune the
           pitch, tone and volume of each independently, then close the window
           and keep typing.
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <DownloadButton />
-          <button
-            type="button"
-            className="h-12 rounded-2xl border-2 border-black px-4 text-base sm:text-xl"
+          <a
+            href={releaseUrl}
+            className="inline-flex h-12 items-center rounded-2xl border-2 border-black px-4 text-base sm:text-xl"
           >
             GitHub releases
-          </button>
+          </a>
         </div>
       </div>
     </section>
