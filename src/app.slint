@@ -164,12 +164,8 @@ component Keycap inherits Rectangle {
         easing: ease-out;
     }
 
-    private property <bool> arrow: code >= 37 && code <= 40;
-    private property <bool> compact: code == 8 || code == 44 || code == 145 || code == 19
-        || code == 33 || code == 34 || code == 36 || code == 269 || code == 144;
-    private property <length> type-size: arrow ? clamp(27 * scale-unit, 15px, 24px)
-        : code == 269 ? clamp(14 * scale-unit, 7px, 13px)
-        : compact ? clamp(15 * scale-unit, 7px, 13px) : clamp(19 * scale-unit, 9px, 17px);
+    // Leave room for five mono characters on a single full-size key.
+    private property <length> type-size: min(15 * scale-unit, 14px);
 
     // Function keys in F1–F12 order, followed by the modifier symbols.
     private property <string> symbol: code >= 112 && code <= 123 ? [
@@ -256,7 +252,7 @@ component Keycap inherits Rectangle {
             text: root.legend;
             font-family: "Geist Mono";
             font-size: root.type-size;
-            font-weight: root.arrow ? 700 : 500;
+            font-weight: 500;
             color: root.ink;
             horizontal-alignment: center;
             vertical-alignment: center;
