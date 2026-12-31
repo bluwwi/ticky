@@ -121,6 +121,16 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         render(800, 640);
         advance(300);
         let frame = window.window().take_snapshot().unwrap();
+        // Sample only the centers of the three orange faces, away from the bevel.
+        for (x, y) in [(32, 261), (688, 357), (345, 443)] {
+            let white = (y - 9..=y + 9).any(|row| {
+                (x - 10..=x + 10).any(|col| {
+                    let pixel = frame.as_slice()[row * 800 + col];
+                    pixel.r > 245 && pixel.g > 225 && pixel.b > 225
+                })
+            });
+            assert!(white, "missing white legend near {x}, {y}");
+        }
         for (x, y) in [(225, 431), (250, 600)] {
             let pixel = frame.as_slice()[y * 800 + x];
             assert_eq!(
