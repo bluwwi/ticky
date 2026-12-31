@@ -215,7 +215,8 @@ impl Typing {
         if up && burst > 0.12 {
             return None;
         }
-        let gain = (if up { 0.58 } else { 1.0 }) / (1.0 + 0.22 * n).sqrt();
+        // Only overlapping hits should be quieter, and only with smoothing on.
+        let gain = (if up { 0.58 } else { 1.0 }) / (1.0 + 1.5 * burst).sqrt();
         Some((gain, burst))
     }
 }
@@ -707,6 +708,19 @@ mod tests {
         assert!(hit(true, 7).is_some());
         assert!(hit(false, 12).is_none());
         assert!(hit(false, 18).is_some());
+    }
+
+    #[test]
+    fn smoothing_only_attenuates_overlapping_hits_when_enabled() {
+        for smoothing in [true, false] {
+            let mut typing = Typing::default();
+            let now = Instant::now();
+            assert_eq!(typing.dynamics(65, false, now, smoothing), Some((1., 0.)));
+            let (gain, _) = typing.dynamics(66, false, now, smoothing).unwrap();
+            assert_eq!(gain < 1., smoothing);
+            let later = now + Duration::from_millis(120);
+            assert_eq!(typing.dynamics(67, false, later, smoothing), Some((1., 0.)));
+        }
     }
 
     #[test]
