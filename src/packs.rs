@@ -41,9 +41,16 @@ pub struct Sounds {
 pub struct PackManifest {
     pub id: String,
     pub name: String,
+    pub keyboard_name: Option<String>,
     pub bank: Option<String>,
     #[serde(default)]
     pub sounds: Sounds,
+}
+
+impl PackManifest {
+    pub fn keyboard_label(&self) -> &str {
+        self.keyboard_name.as_deref().unwrap_or(&self.name)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -81,6 +88,7 @@ struct Library {
 struct Effect {
     id: String,
     name: String,
+    keyboard_name: Option<String>,
 }
 
 fn load_effects(dir: PathBuf) -> Vec<Pack> {
@@ -103,6 +111,7 @@ fn load_effects(dir: PathBuf) -> Vec<Pack> {
                 manifest: PackManifest {
                     id: format!("fx-{}", clip.id),
                     name: clip.name,
+                    keyboard_name: clip.keyboard_name,
                     sounds: Sounds {
                         key_down: vec![file.clone()],
                         key_up: vec![file],

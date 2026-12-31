@@ -880,7 +880,9 @@ export component AppWindow inherits Window {
     in-out property <int> current-pack: 0;
     in-out property <int> current-mouse;
     in-out property <bool> editing-mouse;
-    in property <[string]> sound-names;
+    in property <[string]> keyboard-names;
+    in property <[string]> mouse-names;
+    out property <[string]> sound-names: root.editing-mouse ? root.mouse-names : root.keyboard-names;
     in property <bool> full-size-keyboard: false;
     in property <[KeyInfo]> keys;
     private property <int> selected-index: root.editing-mouse ? root.current-mouse : root.current-pack;

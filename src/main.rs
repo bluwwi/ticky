@@ -397,11 +397,18 @@ fn select_sound<'a>(
 }
 
 fn set_pack_model(window: &AppWindow, packs: &[packs::Pack]) {
-    let names = packs
+    // Both lists use the same indices so switching devices never remaps a selection.
+    let (keyboard, mouse): (Vec<_>, Vec<_>) = packs
         .iter()
-        .map(|pack| SharedString::from(pack.manifest.name.as_str()))
-        .collect::<Vec<_>>();
-    window.set_sound_names(ModelRc::new(VecModel::from(names)));
+        .map(|pack| {
+            (
+                SharedString::from(pack.manifest.keyboard_label()),
+                SharedString::from(pack.manifest.name.as_str()),
+            )
+        })
+        .unzip();
+    window.set_keyboard_names(ModelRc::new(VecModel::from(keyboard)));
+    window.set_mouse_names(ModelRc::new(VecModel::from(mouse)));
 }
 
 fn show_settings(window: &AppWindow, config: &config::Config) {
