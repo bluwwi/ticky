@@ -136,16 +136,21 @@ impl Source for Voice {
 // One gain for both channels keeps the stereo image stable during loud hits.
 struct Master {
     mix: rodio::dynamic_mixer::DynamicMixer<f32>,
+    mono: bool,
     right: Option<f32>,
     gain: f32,
     recovery: f32,
 }
 
 impl Master {
-    fn new(rate: u32) -> (Arc<rodio::dynamic_mixer::DynamicMixerController<f32>>, Self) {
+    fn new(
+        rate: u32,
+        mono: bool,
+    ) -> (Arc<rodio::dynamic_mixer::DynamicMixerController<f32>>, Self) {
         let (input, mix) = rodio::dynamic_mixer::mixer(2, rate);
         let output = Self {
             mix,
+            mono,
             right: None,
             gain: 1.0,
             // Recover smoothly over roughly one key press, with no lookahead.
@@ -165,6 +170,12 @@ impl Iterator for Master {
         // A rodio mixer returns None between sounds. Keep the output alive.
         let left = self.mix.next().unwrap_or_default();
         let right = self.mix.next().unwrap_or_default();
+        let (left, right) = if self.mono {
+            // Rodio otherwise drops the second channel on stereo-to-mono conversion.
+            ((left + right) * 0.5, 0.0)
+        } else {
+            (left, right)
+        };
         let peak = left.abs().max(right.abs());
         let recovering = self.gain + (1.0 - self.gain) * self.recovery;
         self.gain = if peak * recovering > 0.96 {
@@ -172,7 +183,7 @@ impl Iterator for Master {
         } else {
             recovering
         };
-        self.right = Some(right * self.gain);
+        self.right = (!self.mono).then_some(right * self.gain);
         Some(left * self.gain)
     }
 }
@@ -182,7 +193,7 @@ impl Source for Master {
         None
     }
     fn channels(&self) -> u16 {
-        2
+        if self.mono { 1 } else { 2 }
     }
     fn sample_rate(&self) -> u32 {
         self.mix.sample_rate()
@@ -305,7 +316,7 @@ fn refresh(selected: Option<&str>, output: &mut Option<Output>) -> OutputState {
         let Some((stream, handle, format)) = open_device(&device.clone().into()) else {
             return false;
         };
-        let (mixer, master) = Master::new(format.sample_rate().0);
+        let (mixer, master) = Master::new(format.sample_rate().0, format.channels() == 1);
         if handle.play_raw(master).is_err() {
             return false;
         }
@@ -450,7 +461,7 @@ mod tests {
     #[test]
     fn master_limits_overlaps_preserves_pan_and_recovers_after_silence() {
         use rodio::buffer::SamplesBuffer;
-        let (input, mut output) = Master::new(48_000);
+        let (input, mut output) = Master::new(48_000, false);
         for _ in 0..10 {
             input.add(SamplesBuffer::new(2, 48_000, vec![0.5, -0.25]));
         }
@@ -461,6 +472,14 @@ mod tests {
         assert!(output.by_ref().take(24_000).all(|s| s == 0.));
         input.add(SamplesBuffer::new(2, 48_000, vec![0.5, 0.5]));
         assert!((output.next().unwrap() - 0.5).abs() < 0.001);
+    }
+
+    #[test]
+    fn mono_keeps_right_panned_keys_audible() {
+        let (input, mut output) = Master::new(48_000, true);
+        input.add(rodio::buffer::SamplesBuffer::new(2, 48_000, vec![0., 1., 1., 0.]));
+        assert_eq!(output.channels(), 1);
+        assert_eq!(output.take(2).collect::<Vec<_>>(), [0.5, 0.5]);
     }
 
     fn test_clip() -> Clip {
