@@ -1,12 +1,12 @@
 # Ticky sound packs
 
-Select **Keyboard** or **Mouse & trackpad** from the device menu on the left. Use the sound menu on the right to choose a sound for that device. The Windows installer includes 60 clips from [Kenney’s Interface Sounds](https://kenney.nl/assets/interface-sounds). Both devices start on Clack in a fresh install. See the [effect credits](assets/packs/effects/CREDITS.md).
+Select **Keyboard** or **Mouse & trackpad** on the left, then choose a sound on the right. A fresh full installation starts with **Penguin** for the keyboard and **Custard** for the mouse. Upgrades keep existing selections and tuning. If a saved sound is missing, Ticky tries that device's default and then the first available sound.
 
-The full development checkout also includes Orange and the 12 imported keyboard profiles listed below. These 13 optional packs are excluded from the installer.
+The full library contains 12 keyboard banks and 59 short [Kenney effects](assets/packs/effects/CREDITS.md). All 71 choices work on both devices. The keyboard menu describes the switch or sound, while the pointer menu keeps its original names. The effects-only installer includes 59 choices and starts on Button Click and Button.
 
 ## Mouse and trackpad
 
-**Mouse & trackpad** uses one sound, tuning profile and pointer volume. Tap and two-finger tap previews play the left and right click sounds. The four arrows preview vertical and horizontal scrolling. Turn **Mouse clicks & trackpad taps** and **Scroll ticks** on or off separately in **Settings**.
+**Mouse & trackpad** uses one sound, tuning profile and pointer volume. Click the left or right button, the orange wheel for a middle click, or the two thumb buttons for forward and back. Hover over a button to see its action below the mouse. Tap and two-finger tap previews play the left and right click sounds. The four arrows preview vertical and horizontal scrolling. Turn **Mouse clicks & trackpad taps** and **Scroll ticks** on or off separately in **Settings**.
 
 Live playback follows the clicks and wheel messages [Windows sends for trackpad input](https://learn.microsoft.com/en-us/windows/win32/input-precisiontouchpad/precision-touchpad-portal). Custom gestures that an app handles directly may not produce a sound.
 
@@ -28,23 +28,23 @@ The on-screen keys move when you click them or type with Ticky focused. Keyboard
 
 Each board contains 104 keys with 12 press and 12 release variations per key. The full export supplied separate main and numpad Enter samples. Ticky preserves both mappings. The Quick WAVs folder and the preview tracks are alternate versions of the same material.
 
-| Ticky name | Source profile |
-| --- | --- |
-| Bamboo | Holy Panda |
-| Custard | Cream |
-| Eclipse | Ink Black |
-| Ember | Gateron Red |
-| Glacier | Alps Blue |
-| Harbor | Box Navy |
-| Lagoon | Turquoise Tealios |
-| Mist | Topre |
-| Rivet | Buckling Spring |
-| Sonata | Akko V3 Piano Pro |
-| Velvet | Alpaca |
-| Walnut | Keychron K2 Max Brown |
+| Keyboard | Mouse & trackpad | Source profile |
+| --- | --- | --- |
+| Holy Panda | Bamboo | Holy Panda |
+| Cream Linear | Custard | Cream |
+| Ink Black | Eclipse | Ink Black |
+| Penguin | Ember | Gateron Red |
+| Alps Blue | Glacier | Alps Blue |
+| Box Navy | Harbor | Box Navy |
+| Turquoise Tealios | Lagoon | Turquoise Tealios |
+| Topre | Mist | Topre |
+| Buckling Spring | Rivet | Buckling Spring |
+| Akko Piano Pro | Sonata | Akko V3 Piano Pro |
+| Alpaca Linear | Velvet | Alpaca |
+| Keychron Brown | Walnut | Keychron K2 Max Brown |
 
 ## Rebuilding the banks
 
 The checked-in banks are ready to use. To rebuild them from the local export, run `python tools/import_packs.py "path/to/export"` from the repository root. The importer reads `Index.csv`, `working.md` and one ZIP file whose name ends in `All Variations.zip`. Use `--output` to write to a different folder. Each `keys.tkb` stores the unmodified 44.1 kHz mono float sample data alongside key IDs, horizontal positions and frame counts. Ticky retains the selected keyboard bank and the samples needed for the selected mouse sound.
 
-The source export contains no mouse or scroll recordings. Orange's manifest says personal use only. The supplied export does not include redistribution permission. Check rights before publishing the audio or an installer containing it.
+The source export contains no mouse or scroll recordings. The supplied export does not include redistribution permission. Check rights before publishing the audio or an installer containing it.

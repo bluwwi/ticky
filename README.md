@@ -9,7 +9,7 @@
   <a href="#troubleshooting">Troubleshooting</a>
 </p>
 
-**Ticky** gives each keystroke, click and scroll a sound. Pick one of **60 sounds** for your keyboard and another for your mouse and trackpad. Adjust their volumes independently, then close the window and keep typing.
+**Ticky** gives each keystroke, click and scroll a sound. The full build has **71 sounds**. Choose one for your keyboard and another for your mouse and trackpad. Adjust their volumes independently, then close the window and keep typing.
 
 <table>
   <tr>
@@ -43,7 +43,7 @@
 Download [Ticky 0.1.0 for Windows x64](https://github.com/bluwwi/ticky/releases/download/v0.1.0/Ticky-0.1.0-windows-x64-setup.exe) and run the installer. Setup installs for your Windows account and adds Ticky to the Start menu. Starting with Windows is optional. The installer is unsigned. A SHA-256 checksum is available on the [release page](https://github.com/bluwwi/ticky/releases/tag/v0.1.0).
 
 > [!TIP]
-> **Try Clack + Pebble.** Choose **Keyboard** from the device menu and **Clack** from the sound menu. Switch to **Mouse & trackpad** and choose **Pebble**. Press **Ctrl+P** to hear the selected sound.
+> The screenshots show the current source build. The published 0.1.0 download has the earlier interface and sound library. Press **Ctrl+P** to preview the selected sound.
 
 ## Build from source
 
@@ -55,7 +55,9 @@ cd ticky
 cargo run --locked
 ```
 
-To build the Windows installer and check its contents, follow the [packaging instructions](installer/README.md). The installer and release source archives include the 60 CC0 effects. A local checkout with all optional packs can offer 73 sounds.
+To build the Windows installer and check its contents, follow the [packaging instructions](installer/README.md). The full build starts with **Penguin** on the keyboard and **Custard** on the mouse. Release source archives include only the 59 CC0 effects.
+
+Ticky embeds a Latin subset of [Geist](https://github.com/google/fonts/tree/main/ofl/geist) for the interface and [Geist Mono](https://github.com/vercel/geist-font) for the wordmark, key legends, device captions and numeric values. Both fonts are included under the [SIL Open Font License](assets/fonts/Geist-OFL.txt).
 
 ## Shortcuts
 

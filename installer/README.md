@@ -17,7 +17,7 @@ The build writes a versioned, unsigned x64 setup executable and its SHA-256 chec
 
 ## Installer contents
 
-The default personal build includes 12 keyboard banks and 59 effects. Its filename ends in *-personal-setup.exe. Fresh installations start with Penguin on the keyboard and Custard on the mouse. Keep this build local unless you have redistribution permission for the imported recordings.
+The default personal build includes 12 keyboard banks and 59 effects. Its filename ends in `*-personal-setup.exe`. Fresh installations start with Penguin on the keyboard and Custard on the mouse. Keep this build local unless you have redistribution permission for the imported recordings.
 
 For a package with just the 59 Kenney effects, pass `-EffectsOnly` to both commands above. This variant also works from a release source archive without the banks. Both builds include the effects credits, Geist font license and Octicons license.
 
