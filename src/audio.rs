@@ -17,6 +17,7 @@ use std::{
 pub struct Clip {
     pub samples: Arc<[f32]>,
     pub rate: u32,
+    pub trim: f32,
 }
 
 impl Clip {
@@ -32,7 +33,7 @@ impl Clip {
             .chunks_exact(channels)
             .map(|frame| frame.iter().sum::<f32>() / channels as f32)
             .collect();
-        Some(Self { samples, rate })
+        Some(Self { samples, rate, trim: 1.0 })
     }
 }
 
@@ -48,8 +49,8 @@ pub struct Hit {
 impl Hit {
     pub fn new(clip: Clip, gain: f32) -> Self {
         Self {
+            gain: gain * clip.trim,
             clip,
-            gain,
             pan: 0.0,
             pitch: 0.0,
             tone: 0.0,
@@ -488,6 +489,7 @@ mod tests {
         Clip {
             samples: vec![0.5; 2_048].into(),
             rate: 44_100,
+            trim: 1.0,
         }
     }
 

@@ -32,6 +32,8 @@ impl Bank {
             return Err(invalid());
         }
         let mut keys = HashMap::with_capacity(count.into());
+        let mut press_energy = 0.0_f64;
+        let mut press_frames = 0_usize;
         for _ in 0..count {
             let vk = u32::from(word(&mut bytes)?);
             let position = word(&mut bytes)? as i16 as f32 / 100.0;
@@ -53,13 +55,30 @@ impl Bank {
                     clips.push(Clip {
                         samples,
                         rate: 44100,
+                        trim: 1.0,
                     });
                 }
+            }
+            for clip in &phases[0] {
+                press_frames += clip.samples.len();
+                press_energy += clip.samples.iter().map(|s| f64::from(s * s)).sum::<f64>();
             }
             keys.insert(vk, Key { position, phases });
         }
         if !bytes.is_empty() {
             return Err(invalid());
+        }
+        // The exported switches average about 0.07 RMS. Use a single trim
+        // for the whole bank so releases and quieter takes keep their dynamics.
+        let rms = (press_energy / press_frames as f64).sqrt() as f32;
+        if !rms.is_finite() {
+            return Err(invalid());
+        }
+        let trim = (0.22 / rms.max(0.001)).clamp(1.0, 4.0);
+        for key in keys.values_mut() {
+            for clip in key.phases.iter_mut().flatten() {
+                clip.trim = trim;
+            }
         }
         Ok(Self(keys))
     }

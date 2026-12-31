@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
-/// Linear gain, where 1.0 is the original recording level.
+/// Linear gain, where 1.0 is the calibrated playback level.
 pub const MAX_VOLUME: f32 = 2.0;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
