@@ -132,6 +132,66 @@ impl Source for Voice {
     }
 }
 
+// Limit the combined signal, including simultaneous key and pointer events.
+// One gain for both channels keeps the stereo image stable during loud hits.
+struct Master {
+    mix: rodio::dynamic_mixer::DynamicMixer<f32>,
+    right: Option<f32>,
+    gain: f32,
+    recovery: f32,
+}
+
+impl Master {
+    fn new(rate: u32) -> (Arc<rodio::dynamic_mixer::DynamicMixerController<f32>>, Self) {
+        let (input, mix) = rodio::dynamic_mixer::mixer(2, rate);
+        let output = Self {
+            mix,
+            right: None,
+            gain: 1.0,
+            // Recover smoothly over roughly one key press, with no lookahead.
+            recovery: 1.0 - (-1.0 / (0.025 * rate as f32)).exp(),
+        };
+        (input, output)
+    }
+}
+
+impl Iterator for Master {
+    type Item = f32;
+
+    fn next(&mut self) -> Option<f32> {
+        if let Some(right) = self.right.take() {
+            return Some(right);
+        }
+        // A rodio mixer returns None between sounds. Keep the output alive.
+        let left = self.mix.next().unwrap_or_default();
+        let right = self.mix.next().unwrap_or_default();
+        let peak = left.abs().max(right.abs());
+        let recovering = self.gain + (1.0 - self.gain) * self.recovery;
+        self.gain = if peak * recovering > 0.96 {
+            0.96 / peak
+        } else {
+            recovering
+        };
+        self.right = Some(right * self.gain);
+        Some(left * self.gain)
+    }
+}
+
+impl Source for Master {
+    fn current_frame_len(&self) -> Option<usize> {
+        None
+    }
+    fn channels(&self) -> u16 {
+        2
+    }
+    fn sample_rate(&self) -> u32 {
+        self.mix.sample_rate()
+    }
+    fn total_duration(&self) -> Option<Duration> {
+        None
+    }
+}
+
 enum AudioCommand {
     Play(Hit),
     Select(Option<String>),
@@ -380,6 +440,22 @@ fn open_device(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn master_limits_overlaps_preserves_pan_and_recovers_after_silence() {
+        use rodio::buffer::SamplesBuffer;
+        let (input, mut output) = Master::new(48_000);
+        for _ in 0..10 {
+            input.add(SamplesBuffer::new(2, 48_000, vec![0.5, -0.25]));
+        }
+        let left = output.next().unwrap();
+        let right = output.next().unwrap();
+        assert!((left - 0.96).abs() < 0.0001);
+        assert!((right + left / 2.).abs() < 0.0001);
+        assert!(output.by_ref().take(24_000).all(|s| s == 0.));
+        input.add(SamplesBuffer::new(2, 48_000, vec![0.5, 0.5]));
+        assert!((output.next().unwrap() - 0.5).abs() < 0.001);
+    }
 
     fn test_clip() -> Clip {
         // Keep more than 10 ms of audio even at double speed. Short clicks
