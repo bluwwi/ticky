@@ -512,6 +512,46 @@ mod tests {
         assert_eq!(output.take(2).collect::<Vec<_>>(), [0.5, 0.5]);
     }
 
+    #[test]
+    fn default_sounds_reach_speaker_level_and_respect_both_sliders() {
+        use crate::{config::Config, hooks::Engine, packs::load_packs};
+        let packs = load_packs();
+        let find = |id: &str| packs.iter().find(|pack| pack.manifest.id == id);
+        let peak = |pointer: bool, volume: f32| {
+            let (tx, rx) = mpsc::channel();
+            let engine = Engine::new(AudioHandle { tx });
+            let mut config = Config::default();
+            config.playback.volume = if pointer { 0. } else { volume };
+            config.mouse_volume = Some(if pointer { volume } else { 0. });
+            engine.configure(&config);
+            if pointer {
+                engine.set_mouse_pack(find(&config.mouse_pack));
+                engine.preview_mouse(0, false).unwrap();
+            } else {
+                engine.set_pack(find(&config.active_pack));
+                engine.on_key(65, true);
+            }
+            if volume == 0. {
+                assert!(rx.try_recv().is_err());
+                return 0.;
+            }
+            let AudioCommand::Play(hit) = rx.try_recv().unwrap() else {
+                panic!("expected a sound");
+            };
+            let (input, output) = Master::new(48_000, false);
+            input.add(Voice::start(hit, &Arc::new(())).unwrap());
+            output.take(4_800).fold(0.0_f32, |max, s| max.max(s.abs()))
+        };
+        for pointer in [false, true] {
+            assert_eq!(peak(pointer, 0.), 0.);
+            let normal = peak(pointer, 1.);
+            let boosted = peak(pointer, 2.);
+            println!("pointer={pointer}: 100% {normal:.3}, 200% {boosted:.3}");
+            assert!(normal >= 0.25 && boosted > normal);
+            assert!((0.55..=0.961).contains(&boosted));
+        }
+    }
+
     fn test_clip() -> Clip {
         // Keep more than 10 ms of audio even at double speed. Short clicks
         // would end before the pitch test exercises the frame limit.
