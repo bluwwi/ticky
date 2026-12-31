@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     $version = (Select-String -Path Cargo.toml -Pattern '^version = "(\d+\.\d+\.\d+)"$').Matches[0].Groups[1].Value
-    $suffix = if (!$EffectsOnly) { 'personal-setup' } else { 'setup' }
+    $suffix = if ($EffectsOnly) { 'effects-only-setup' } else { 'setup' }
     $setup = Get-Item "dist\Ticky-$version-windows-x64-$suffix.exe"
     $hash = (Get-FileHash $setup.FullName).Hash.ToLowerInvariant()
     if ((Get-Content ($setup.FullName + '.sha256')) -ne "$hash  $($setup.Name)") { throw 'Setup checksum mismatch' }
@@ -52,6 +52,14 @@ try {
         throw 'Wrong app version'
     }
     $packs = @(Get-ChildItem -Path "$($dir.FullName)\assets\packs\*\pack.toml" -File)
+    if (!$EffectsOnly) {
+        if ($packs.Count -ne 12) { throw 'Expected all 12 keyboard banks' }
+        $base = Join-Path $dir.FullName 'assets\packs'
+        if (!(Select-String -LiteralPath "$base\ember\pack.toml" -Pattern '^keyboard_name = "Penguin"$' -Quiet) -or
+            !(Select-String -LiteralPath "$base\custard\pack.toml" -Pattern '^name = "Custard"$' -Quiet)) {
+            throw 'Default sound names do not match the release'
+        }
+    }
     Write-Output "Verified $($files.Count) files, including 59 effects, $($packs.Count) packs and $($runtime.Name), in $($dir.FullName)"
 } finally {
     Pop-Location

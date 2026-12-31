@@ -45,8 +45,9 @@ try {
     $soundCount = $clips.Count
     $setupName = "Ticky-$version-windows-x64-setup.exe"
     $packDirs = @()
-    if (!$EffectsOnly) {
-        $setupName = "Ticky-$version-windows-x64-personal-setup.exe"
+    if ($EffectsOnly) {
+        $setupName = "Ticky-$version-windows-x64-effects-only-setup.exe"
+    } else {
         $banks = @('bamboo', 'custard', 'eclipse', 'ember', 'glacier', 'harbor',
                    'lagoon', 'mist', 'rivet', 'sonata', 'velvet', 'walnut')
         foreach ($bank in $banks) {
