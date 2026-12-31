@@ -40,7 +40,11 @@ impl Clip {
         } else {
             1.0
         };
-        Some(Self { samples, rate, trim })
+        Some(Self {
+            samples,
+            rate,
+            trim,
+        })
     }
 }
 
@@ -100,7 +104,7 @@ impl Voice {
             cursor: 0,
             frames,
             // A fixed 6 ms fade used to attenuate nearly the entire scroll tick.
-            fade_frames: (frames as f32 * 0.25).clamp(1.0, rate as f32 * 0.006),
+            fade_frames: (frames as f32 * 0.25).min(rate as f32 * 0.006).max(1.0),
             rate,
             low: 0.,
             sample: 0.,
@@ -206,7 +210,11 @@ impl Source for Master {
         None
     }
     fn channels(&self) -> u16 {
-        if self.mono { 1 } else { 2 }
+        if self.mono {
+            1
+        } else {
+            2
+        }
     }
     fn sample_rate(&self) -> u32 {
         self.mix.sample_rate()
@@ -329,7 +337,7 @@ fn refresh(selected: Option<&str>, output: &mut Option<Output>) -> OutputState {
         let Some((stream, handle, format)) = open_device(&device.clone().into()) else {
             return false;
         };
-        let (mixer, master) = Master::new(format.sample_rate().0, format.channels() == 1);
+        let (mixer, master) = Master::new(format.sample_rate.0, format.channels == 1);
         if handle.play_raw(master).is_err() {
             return false;
         }
@@ -414,7 +422,7 @@ fn open_device(
 ) -> Option<(
     rodio::OutputStream,
     rodio::OutputStreamHandle,
-    rodio::cpal::SupportedStreamConfig,
+    rodio::cpal::StreamConfig,
 )> {
     use rodio::cpal::traits::DeviceTrait;
 
@@ -441,6 +449,7 @@ fn open_device(
                         range.max_sample_rate().0
                     };
                 let config = range.with_sample_rate(rodio::cpal::SampleRate(rate));
+                let stream_config = config.config();
                 if let Ok(pair) = rodio::OutputStream::try_from_device_config(device, config) {
                     eprintln!(
                         "ticky: output {:?} {} ch {} Hz {:?}",
@@ -449,7 +458,7 @@ fn open_device(
                         rate,
                         format
                     );
-                    return Some((pair.0, pair.1, config));
+                    return Some((pair.0, pair.1, stream_config));
                 }
             }
         }
@@ -458,7 +467,11 @@ fn open_device(
     match rodio::OutputStream::try_from_device(device) {
         Ok(pair) => {
             eprintln!("ticky: output {:?} default config", device.name());
-            Some((pair.0, pair.1, device.default_output_config().ok()?))
+            Some((
+                pair.0,
+                pair.1,
+                device.default_output_config().ok()?.config(),
+            ))
         }
         Err(err) => {
             eprintln!("ticky: output {:?} failed: {err}", device.name());
@@ -489,8 +502,12 @@ mod tests {
 
     #[test]
     fn mono_keeps_right_panned_keys_audible() {
-        let (input, mut output) = Master::new(48_000, true);
-        input.add(rodio::buffer::SamplesBuffer::new(2, 48_000, vec![0., 1., 1., 0.]));
+        let (input, output) = Master::new(48_000, true);
+        input.add(rodio::buffer::SamplesBuffer::new(
+            2,
+            48_000,
+            vec![0., 1., 1., 0.],
+        ));
         assert_eq!(output.channels(), 1);
         assert_eq!(output.take(2).collect::<Vec<_>>(), [0.5, 0.5]);
     }
@@ -573,7 +590,11 @@ mod tests {
             let bytes = std::fs::read(&path).unwrap();
             let clip = Clip::wav(bytes.clone()).unwrap();
             let level = clip.samples.iter().fold(0.0_f32, |max, x| max.max(x.abs())) * clip.trim;
-            assert!((0.55..=0.79).contains(&level), "{}: {level}", path.display());
+            assert!(
+                (0.55..=0.79).contains(&level),
+                "{}: {level}",
+                path.display()
+            );
             let peak = rodio::Decoder::new(Cursor::new(bytes))
                 .unwrap()
                 .map(i16::unsigned_abs)
