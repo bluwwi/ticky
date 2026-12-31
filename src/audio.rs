@@ -29,11 +29,18 @@ impl Clip {
         if channels == 0 || rate == 0 || pcm.is_empty() {
             return None;
         }
-        let samples = pcm
+        let samples: Arc<[f32]> = pcm
             .chunks_exact(channels)
             .map(|frame| frame.iter().sum::<f32>() / channels as f32)
             .collect();
-        Some(Self { samples, rate, trim: 1.0 })
+        // Match short effects without amplifying silence or already-hot user WAVs.
+        let peak = samples.iter().fold(0.0_f32, |max, x| max.max(x.abs()));
+        let trim = if peak > 0.001 {
+            (0.78 / peak).clamp(1.0, 4.0)
+        } else {
+            1.0
+        };
+        Some(Self { samples, rate, trim })
     }
 }
 
@@ -538,6 +545,9 @@ mod tests {
         for pack in effects {
             let path = pack.dir.join(&pack.manifest.sounds.key_down[0]);
             let bytes = std::fs::read(&path).unwrap();
+            let clip = Clip::wav(bytes.clone()).unwrap();
+            let level = clip.samples.iter().fold(0.0_f32, |max, x| max.max(x.abs())) * clip.trim;
+            assert!((0.55..=0.79).contains(&level), "{}: {level}", path.display());
             let peak = rodio::Decoder::new(Cursor::new(bytes))
                 .unwrap()
                 .map(i16::unsigned_abs)
