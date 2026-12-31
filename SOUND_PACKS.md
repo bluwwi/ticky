@@ -20,9 +20,9 @@ The on-screen keys move when you click them or type with Ticky focused. Keyboard
 
 - **Ctrl+P** or **More options → Preview sound** plays the A key or a left click for the selected device. Click any of the 68 on-screen keys, or use the mouse preview to try other inputs. Pressing a physical key outside the 65% layout still plays its sound. The Sounds switch pauses live input while leaving previews available.
 - **Settings → Audio output** routes all sounds to the same endpoint. Automatic follows the Windows default. A pinned device can fall back to the default until it reconnects.
-- **Tuning** saves tone, pitch and stereo width separately for each sound on each device. Reset tuning affects only that combination. Fast typing smoothing applies to the keyboard.
+- **Tuning** saves tone, pitch and stereo width separately for each sound on each device. Reset tuning affects only that combination. Fast typing smoothing reduces overlapping keyboard taps and skips some releases during fast bursts. Turning it off keeps repeated presses at full gain.
 - **Settings** has separate switches for keyboard sounds, clicks and taps, and scroll ticks. Release sounds apply to keys and buttons. Click and scroll styles modify the selected mouse sound. Start minimized opens the app minimized on the Windows taskbar.
-- **Volume** ranges from 0% to 200% independently for each device. The middle mark on the volume bar is 100%. Use the arrow keys for small steps or Home and End for either limit. New installs start at 35%. Upgrades copy the old shared level to both devices. Above 100%, louder samples may distort. Settings are stored in `%APPDATA%\Ticky\config.toml`.
+- **Volume** ranges from 0% to 200% independently for each device. The middle mark on the volume bar is 100%. Use the arrow keys for small steps or Home and End for either limit. New installs start at 35%. Upgrades copy the old shared level to both devices. Ticky adjusts the playback level when loading a sound and keeps the original recordings intact. At 200%, each device requests twice its 100% gain. A shared peak limiter reduces loud transients when sounds overlap. If you previously used 200%, try a lower setting first. Settings are stored in `%APPDATA%\Ticky\config.toml`.
 
 ## Imported keyboard profiles
 

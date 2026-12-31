@@ -88,7 +88,7 @@ Open **Settings → Audio output**. Choose your headset directly or select **Aut
 <details>
 <summary><strong>Fast typing sounds crowded or distorted</strong></summary>
 
-Enable **Fast typing smoothing** under Tuning. If loud sounds break up, bring the volume back to the middle mark at 100%. Each slider goes up to 200%.
+Enable **Fast typing smoothing** under Tuning to reduce overlapping taps. For quieter playback, start at 35% and raise each slider separately. The middle mark is 100% and the upper limit is 200%.
 
 </details>
 
@@ -101,6 +101,6 @@ Settings live in `%APPDATA%\Ticky\config.toml`. Choose **More options → Open p
 
 ## Credits
 
-The installer includes [60 interface effects by Kenney](assets/packs/effects/CREDITS.md). The repository also contains optional packs with separate usage restrictions. See the [sound pack notes](SOUND_PACKS.md#rebuilding-the-banks).
+The installer includes [59 interface effects by Kenney](assets/packs/effects/CREDITS.md). The repository also contains optional packs with separate usage restrictions. See the [sound pack notes](SOUND_PACKS.md#rebuilding-the-banks).
 
 Ticky uses [Geist Sans and Geist Mono](assets/fonts/Geist-OFL.txt) and the [GitHub mark from Octicons](assets/logo/octicons-LICENSE).
