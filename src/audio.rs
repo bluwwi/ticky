@@ -73,6 +73,7 @@ struct Voice {
     gains: [f32; 2],
     cursor: usize,
     frames: usize,
+    fade_frames: f32,
     rate: u32,
     low: f32,
     sample: f32,
@@ -98,6 +99,8 @@ impl Voice {
             gains,
             cursor: 0,
             frames,
+            // A fixed 6 ms fade used to attenuate nearly the entire scroll tick.
+            fade_frames: (frames as f32 * 0.25).clamp(1.0, rate as f32 * 0.006),
             rate,
             low: 0.,
             sample: 0.,
@@ -117,7 +120,7 @@ impl Iterator for Voice {
             let input = self.hit.clip.samples[frame];
             self.low += 0.22 * (input - self.low);
             let tone = self.hit.tone / 100.0;
-            let u = ((self.frames - frame) as f32 / 264.0).min(1.0);
+            let u = ((self.frames - frame) as f32 / self.fade_frames).min(1.0);
             self.sample = (input + tone * (input - self.low)) * u * u * (3.0 - 2.0 * u);
         }
         self.cursor += 1;
@@ -500,6 +503,16 @@ mod tests {
             rate: 44_100,
             trim: 1.0,
         }
+    }
+
+    #[test]
+    fn short_ticks_keep_the_attack_and_fade_at_the_end() {
+        let mut hit = Hit::new(test_clip(), 1.);
+        hit.limit_ms = Some(6.);
+        let voice = Voice::start(hit, &Arc::new(())).unwrap();
+        let samples: Vec<_> = voice.step_by(2).collect();
+        assert!((samples[samples.len() / 2] - 0.5).abs() < 0.001);
+        assert!(samples.last().unwrap().abs() < 0.001);
     }
 
     #[test]
