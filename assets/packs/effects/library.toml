@@ -3,111 +3,133 @@
 [[clips]]
 id = "click_002"
 name = "Button"
+keyboard_name = "Button Click"
 color = "ffb676"
 
 [[clips]]
 id = "click_003"
 name = "Pinpoint"
+keyboard_name = "Pin Click"
 color = "ffb676"
 
 [[clips]]
 id = "click_004"
 name = "Marble"
+keyboard_name = "Marble Tap"
 color = "ffb676"
 
 [[clips]]
 id = "click_005"
 name = "Pebble"
+keyboard_name = "Pebble Tap"
 color = "ffb676"
 
 [[clips]]
 id = "tick_001"
 name = "Quartz"
+keyboard_name = "Quartz Tick"
 color = "94ccfd"
 
 [[clips]]
 id = "tick_002"
 name = "Top Hat"
+keyboard_name = "Hi-Hat Tick"
 color = "94ccfd"
 
 [[clips]]
 id = "tick_004"
 name = "Stopwatch"
+keyboard_name = "Stopwatch Tick"
 color = "94ccfd"
 
 [[clips]]
 id = "switch_001"
 name = "Relay"
+keyboard_name = "Relay Switch"
 color = "78dec6"
 
 [[clips]]
 id = "switch_002"
 name = "Toggle"
+keyboard_name = "Toggle Switch"
 color = "78dec6"
 
 [[clips]]
 id = "switch_003"
 name = "Fader"
+keyboard_name = "Slider Switch"
 color = "78dec6"
 
 [[clips]]
 id = "switch_004"
 name = "Lever"
+keyboard_name = "Lever Switch"
 color = "78dec6"
 
 [[clips]]
 id = "switch_005"
 name = "Detent"
+keyboard_name = "Detent Click"
 color = "78dec6"
 
 [[clips]]
 id = "switch_006"
 name = "Latch"
+keyboard_name = "Latch Click"
 color = "78dec6"
 
 [[clips]]
 id = "switch_007"
 name = "Counter"
+keyboard_name = "Counter Click"
 color = "78dec6"
 
 [[clips]]
 id = "toggle_001"
 name = "Dash"
+keyboard_name = "Quick Toggle"
 color = "f995ac"
 
 [[clips]]
 id = "toggle_002"
 name = "Punch"
+keyboard_name = "Heavy Toggle"
 color = "f995ac"
 
 [[clips]]
 id = "toggle_003"
 name = "Flip"
+keyboard_name = "Flip Switch"
 color = "f995ac"
 
 [[clips]]
 id = "toggle_004"
 name = "Lock"
+keyboard_name = "Lock Switch"
 color = "f995ac"
 
 [[clips]]
 id = "glitch_001"
 name = "Static"
+keyboard_name = "Static Burst"
 color = "bda1ff"
 
 [[clips]]
 id = "glitch_002"
 name = "Pixel"
+keyboard_name = "Pixel Glitch"
 color = "bda1ff"
 
 [[clips]]
 id = "glitch_003"
 name = "Bitcrush"
+keyboard_name = "Bitcrush Glitch"
 color = "bda1ff"
 
 [[clips]]
 id = "glitch_004"
 name = "Modem"
+keyboard_name = "Modem Glitch"
 color = "bda1ff"
 
 [[clips]]

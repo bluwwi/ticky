@@ -1,5 +1,6 @@
 id = "glacier"
 name = "Glacier"
+keyboard_name = "Alps Blue"
 color = "89d7ff"
 description = "Bright, short clicks with a crisp return."
 bank = "keys.tkb"

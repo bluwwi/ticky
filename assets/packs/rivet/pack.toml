@@ -1,5 +1,6 @@
 id = "rivet"
 name = "Rivet"
+keyboard_name = "Buckling Spring"
 color = "ffad82"
 description = "A ringing, typewriter-like strike and a strong release."
 bank = "keys.tkb"

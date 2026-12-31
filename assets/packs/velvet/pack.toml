@@ -1,5 +1,6 @@
 id = "velvet"
 name = "Velvet"
+keyboard_name = "Alpaca Linear"
 color = "f3a7ca"
 description = "A warm, even stroke with very little click."
 bank = "keys.tkb"

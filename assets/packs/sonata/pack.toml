@@ -1,5 +1,6 @@
 id = "sonata"
 name = "Sonata"
+keyboard_name = "Akko Piano Pro"
 color = "dfa8ff"
 description = "A clear, higher tap with a quick decay."
 bank = "keys.tkb"

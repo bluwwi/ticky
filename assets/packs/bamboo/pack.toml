@@ -1,5 +1,6 @@
 id = "bamboo"
 name = "Bamboo"
+keyboard_name = "Holy Panda"
 color = "a7dc88"
 description = "A rounded knock with a distinct tactile pop."
 bank = "keys.tkb"

@@ -1,5 +1,6 @@
 id = "mist"
 name = "Mist"
+keyboard_name = "Topre"
 color = "bac9dc"
 description = "A soft, low tap with a subtle release."
 bank = "keys.tkb"

@@ -1,5 +1,6 @@
 id = "custard"
 name = "Custard"
+keyboard_name = "Cream Linear"
 color = "ffda89"
 description = "Soft, mellow strokes with a little extra sustain."
 bank = "keys.tkb"

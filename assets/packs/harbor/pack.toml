@@ -1,5 +1,6 @@
 id = "harbor"
 name = "Harbor"
+keyboard_name = "Box Navy"
 color = "9caeff"
 description = "A sharp snap over a deeper knock."
 bank = "keys.tkb"

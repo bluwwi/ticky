@@ -1,5 +1,6 @@
 id = "eclipse"
 name = "Eclipse"
+keyboard_name = "Ink Black"
 color = "aba2da"
 description = "A deep, muted stroke with a very quiet return."
 bank = "keys.tkb"

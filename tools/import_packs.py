@@ -10,18 +10,18 @@ from pathlib import Path
 
 # Display names and IDs are independent of the source's filenames.
 PROFILES = {
-    "gateron-red": ("Ember", "A low, smooth tap with a light return.", "ff907c"),
-    "holy-panda": ("Bamboo", "A rounded knock with a distinct tactile pop.", "a7dc88"),
-    "alps-blue": ("Glacier", "Bright, short clicks with a crisp return.", "89d7ff"),
-    "box-navy": ("Harbor", "A sharp snap over a deeper knock.", "9caeff"),
-    "cream": ("Custard", "Soft, mellow strokes with a little extra sustain.", "ffda89"),
-    "buckling-spring": ("Rivet", "A ringing, typewriter-like strike and a strong release.", "ffad82"),
-    "ink-black": ("Eclipse", "A deep, muted stroke with a very quiet return.", "aba2da"),
-    "turquoise-tealios": ("Lagoon", "A clean, light tap with a bright edge.", "72e1db"),
-    "alpaca": ("Velvet", "A warm, even stroke with very little click.", "f3a7ca"),
-    "topre": ("Mist", "A soft, low tap with a subtle release.", "bac9dc"),
-    "akko-piano-pro": ("Sonata", "A clear, higher tap with a quick decay.", "dfa8ff"),
-    "keychron-k2-brown": ("Walnut", "A compact tactile knock with a short tail.", "dbab88"),
+    "gateron-red": ("Ember", "Penguin", "A low, smooth tap with a light return.", "ff907c"),
+    "holy-panda": ("Bamboo", "Holy Panda", "A rounded knock with a distinct tactile pop.", "a7dc88"),
+    "alps-blue": ("Glacier", "Alps Blue", "Bright, short clicks with a crisp return.", "89d7ff"),
+    "box-navy": ("Harbor", "Box Navy", "A sharp snap over a deeper knock.", "9caeff"),
+    "cream": ("Custard", "Cream Linear", "Soft, mellow strokes with a little extra sustain.", "ffda89"),
+    "buckling-spring": ("Rivet", "Buckling Spring", "A ringing, typewriter-like strike and a strong release.", "ffad82"),
+    "ink-black": ("Eclipse", "Ink Black", "A deep, muted stroke with a very quiet return.", "aba2da"),
+    "turquoise-tealios": ("Lagoon", "Turquoise Tealios", "A clean, light tap with a bright edge.", "72e1db"),
+    "alpaca": ("Velvet", "Alpaca Linear", "A warm, even stroke with very little click.", "f3a7ca"),
+    "topre": ("Mist", "Topre", "A soft, low tap with a subtle release.", "bac9dc"),
+    "akko-piano-pro": ("Sonata", "Akko Piano Pro", "A clear, higher tap with a quick decay.", "dfa8ff"),
+    "keychron-k2-brown": ("Walnut", "Keychron Brown", "A compact tactile knock with a short tail.", "dbab88"),
 }
 
 
@@ -54,7 +54,7 @@ def convert(source, output):
     if len(archives) != 1:
         raise ValueError("Expected exactly one full export ending in 'All Variations.zip'")
     with zipfile.ZipFile(archives[0]) as archive:
-        for profile, (name, description, color) in PROFILES.items():
+        for profile, (name, keyboard_name, description, color) in PROFILES.items():
             events = {(r["key"], r["event"]): r for r in rows if r["profile_id"] == profile}
             if len(events) != 208 or len(positions) != 104:
                 raise ValueError(f"Incomplete key map for {profile}")
@@ -79,7 +79,7 @@ def convert(source, output):
             folder = output / name.lower()
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "keys.tkb").write_bytes(bank)
-            fields = dict(id=name.lower(), name=name, color=color,
+            fields = dict(id=name.lower(), name=name, keyboard_name=keyboard_name, color=color,
                           description=description, bank="keys.tkb")
             (folder / "pack.toml").write_text(
                 "".join(f"{k} = {json.dumps(v)}\n" for k, v in fields.items()), encoding="utf-8")

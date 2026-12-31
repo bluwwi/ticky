@@ -1,5 +1,6 @@
 id = "ember"
 name = "Ember"
+keyboard_name = "Penguin"
 color = "ff907c"
 description = "A low, smooth tap with a light return."
 bank = "keys.tkb"
