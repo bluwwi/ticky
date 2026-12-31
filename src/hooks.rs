@@ -788,10 +788,7 @@ mod tests {
         let mut keys = HashSet::new();
         let mut mouse = HashSet::new();
         for pack in &packs {
-            if pack.manifest.bank.is_none()
-                && pack.manifest.id != crate::packs::DEFAULT_PACK
-                && !pack.manifest.id.starts_with("fx-")
-            {
+            if pack.manifest.bank.is_none() && !pack.manifest.id.starts_with("fx-") {
                 continue;
             }
             assert!(names.insert(&pack.manifest.name));
@@ -814,7 +811,7 @@ mod tests {
             keys.insert(fingerprint(&samples.key_samples(65, false).0[0]));
             mouse.insert(fingerprint(&pointer.choose(0, false)[0]));
         }
-        assert!(keys.len() >= 73);
-        assert!(mouse.len() >= 73);
+        assert_eq!(keys.len(), 71);
+        assert_eq!(mouse.len(), 71);
     }
 }

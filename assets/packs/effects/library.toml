@@ -1,11 +1,6 @@
 # Short excerpts from Kenney Interface Sounds 1.0 (CC0). See CREDITS.md.
 
 [[clips]]
-id = "click_001"
-name = "Clack"
-color = "ffb676"
-
-[[clips]]
 id = "click_002"
 name = "Button"
 color = "ffb676"

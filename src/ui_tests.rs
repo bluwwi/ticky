@@ -108,7 +108,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     };
     // Changing sound packs preserves the app's orange accent.
     render(800, 640);
-    for name in ["Orange", "Mist", "Button", "Custard"] {
+    for name in ["Ember", "Mist", "Button", "Custard"] {
         let index = packs.iter().position(|p| p.manifest.name == name).unwrap();
         window.set_current_pack(index as i32);
         render(800, 640);

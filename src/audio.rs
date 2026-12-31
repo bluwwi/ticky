@@ -380,10 +380,9 @@ fn open_device(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     fn test_clip() -> Clip {
-        let wav = include_bytes!("../assets/packs/orange/mouse/right-1.wav");
+        let wav = include_bytes!("../assets/packs/effects/click_002.wav");
         Clip::wav(wav.to_vec()).unwrap()
     }
 
@@ -423,27 +422,21 @@ mod tests {
     }
 
     #[test]
-    fn bundled_packs_have_playable_samples() {
-        let id = "orange";
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("assets/packs")
-            .join(id);
-        let text = std::fs::read_to_string(dir.join("pack.toml")).unwrap();
-        let manifest: crate::packs::PackManifest = toml::from_str(&text).unwrap();
-        assert_eq!(manifest.id, id);
-        assert!(!manifest.sounds.key_down.is_empty());
-        let pack = text.parse::<toml::Table>().unwrap();
-        for paths in pack["sounds"].as_table().unwrap().values() {
-            for file in paths.as_array().unwrap() {
-                let path = dir.join(file.as_str().unwrap());
-                let bytes = std::fs::read(&path).unwrap();
-                let peak = rodio::Decoder::new(Cursor::new(bytes))
-                    .unwrap()
-                    .map(i16::unsigned_abs)
-                    .max()
-                    .unwrap();
-                assert!(peak > 300, "{} is too quiet", path.display());
-            }
+    fn catalog_effects_have_playable_samples() {
+        let effects = crate::packs::load_packs()
+            .into_iter()
+            .filter(|pack| pack.manifest.id.starts_with("fx-"))
+            .collect::<Vec<_>>();
+        assert_eq!(effects.len(), 59);
+        for pack in effects {
+            let path = pack.dir.join(&pack.manifest.sounds.key_down[0]);
+            let bytes = std::fs::read(&path).unwrap();
+            let peak = rodio::Decoder::new(Cursor::new(bytes))
+                .unwrap()
+                .map(i16::unsigned_abs)
+                .max()
+                .unwrap();
+            assert!(peak > 300, "{} is too quiet", path.display());
         }
     }
 
