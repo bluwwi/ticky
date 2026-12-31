@@ -84,7 +84,9 @@ impl Voice {
             return None;
         }
         let angle = (hit.pan.clamp(-1.0, 1.0) + 1.0) * std::f32::consts::FRAC_PI_4;
-        let gains = [hit.gain * angle.cos(), hit.gain * angle.sin()];
+        // A centered mono sample should play at the requested level on each speaker.
+        let gain = hit.gain * std::f32::consts::SQRT_2;
+        let gains = [gain * angle.cos(), gain * angle.sin()];
         let rate = (hit.clip.rate as f32 * 2f32.powf(hit.pitch / 12.0)).round() as u32;
         let mut frames = hit.clip.samples.len();
         if let Some(ms) = hit.limit_ms {
@@ -497,6 +499,17 @@ mod tests {
             samples: vec![0.5; 2_048].into(),
             rate: 44_100,
             trim: 1.0,
+        }
+    }
+
+    #[test]
+    fn centered_playback_preserves_linear_volume() {
+        for gain in [0.0, 0.35, 1.0, 2.0] {
+            let hit = Hit::new(test_clip(), gain);
+            let mut voice = Voice::start(hit, &Arc::new(())).unwrap();
+            for _ in 0..2 {
+                assert!((voice.next().unwrap() - gain * 0.5).abs() < 0.0001);
+            }
         }
     }
 
