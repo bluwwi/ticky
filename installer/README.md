@@ -17,8 +17,10 @@ The build writes a versioned, unsigned x64 setup executable and its SHA-256 chec
 
 ## Installer contents
 
-The default personal build includes 12 keyboard banks and 59 effects. Its filename ends in `*-personal-setup.exe`. Fresh installations start with Penguin on the keyboard and Custard on the mouse. Keep this build local unless you have redistribution permission for the imported recordings.
+The [v1.1 installer](https://github.com/bluwwi/ticky/releases/download/v1.1/Ticky-1.1.0-windows-x64-setup.exe) includes 12 keyboard banks, 59 effects, the effects credits and the Geist and Octicons licenses. Fresh installs use Penguin for the keyboard and Custard for the mouse and trackpad.
 
-For a package with just the 59 Kenney effects, pass `-EffectsOnly` to both commands above. This variant also works from a release source archive without the banks. Both builds include the effects credits, Geist font license and Octicons license.
+For a smaller build with only the 59 Kenney effects, pass `-EffectsOnly` to both commands. It produces a separate `*-effects-only-setup.exe` installer.
 
-Run `cargo test --locked` in a full checkout before release. Tests that check development recordings require those optional packs. The exported release sources omit them. Verify the release tag points to the tested commit, then attach the installer and matching checksum to the same GitHub release.
+## Publish a release
+
+Keep the desktop version in `Cargo.toml` and `Cargo.lock` in sync with `web/package.json`. Ticky v1.1 uses version `1.1.0` and tag `v1.1`. Run `cargo test --locked` and the installer check above. Attach `Ticky-1.1.0-windows-x64-setup.exe` and `Ticky-1.1.0-windows-x64-setup.exe.sha256` to the release at the tested commit. Check the download against the checksum before sharing the link.

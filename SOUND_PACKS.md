@@ -1,6 +1,6 @@
 # Ticky sound packs
 
-Select **Keyboard** or **Mouse & trackpad** on the left, then choose a sound on the right. A fresh full installation starts with **Penguin** for the keyboard and **Custard** for the mouse. Upgrades keep existing selections and tuning. If a saved sound is missing, Ticky tries that device's default and then the first available sound.
+Select **Keyboard** or **Mouse & trackpad** on the left, then choose a sound on the right. A fresh [Ticky v1.1 installation](https://github.com/bluwwi/ticky/releases/download/v1.1/Ticky-1.1.0-windows-x64-setup.exe) starts with **Penguin** for the keyboard and **Custard** for the mouse. Upgrades keep existing selections and tuning. If a saved sound is missing, Ticky tries that device's default and then the first available sound.
 
 The full library contains 12 keyboard banks and 59 short [Kenney effects](assets/packs/effects/CREDITS.md). All 71 choices work on both devices. The keyboard menu describes the switch or sound, while the pointer menu keeps its original names. The effects-only installer includes 59 choices and starts on Button Click and Button.
 
@@ -47,4 +47,4 @@ Each board contains 104 keys with 12 press and 12 release variations per key. Th
 
 The checked-in banks are ready to use. To rebuild them from the local export, run `python tools/import_packs.py "path/to/export"` from the repository root. The importer reads `Index.csv`, `working.md` and one ZIP file whose name ends in `All Variations.zip`. Use `--output` to write to a different folder. Each `keys.tkb` stores the unmodified 44.1 kHz mono float sample data alongside key IDs, horizontal positions and frame counts. Ticky retains the selected keyboard bank and the samples needed for the selected mouse sound.
 
-The source export contains no mouse or scroll recordings. The supplied export does not include redistribution permission. Check rights before publishing the audio or an installer containing it.
+The source export contains no mouse or scroll recordings. Ticky uses selected key recordings for those actions. The 12 banks are included in Ticky v1.1 with permission. The [Kenney effects](assets/packs/effects/CREDITS.md) are CC0.
