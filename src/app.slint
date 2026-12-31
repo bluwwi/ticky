@@ -474,7 +474,7 @@ component SelectField inherits Rectangle {
     animate background { duration: Theme.hover-time; easing: ease-out; }
     HorizontalLayout {
         padding-left: 14px;
-        padding-right: 7px;
+        padding-right: 16px;
         spacing: 11px;
         if root.has-icons: Path {
             width: 22px; height: 22px;
@@ -504,23 +504,16 @@ component SelectField inherits Rectangle {
             horizontal-stretch: 1;
             accessible-role: none;
         }
-        Rectangle {
-            width: 26px; height: 26px;
+        Path {
+            width: 14px; height: 9px;
             cross-axis-self-alignment: center;
-            border-radius: 13px;
-            border-width: 1.5px;
-            border-color: root.toolbar-field ? transparent : root.highlighted ? Theme.accent : #aba9a2;
-            background: root.highlighted ? Theme.accent : transparent;
-            animate background { duration: Theme.hover-time; easing: ease-out; }
-            Path {
-                width: 12px; height: 8px;
-                viewbox-width: 12; viewbox-height: 8;
-                stroke: root.toolbar-field && !root.highlighted ? white : Theme.text;
-                stroke-width: 1.8px;
-                stroke-line-cap: round;
-                stroke-line-join: round;
-                commands: popup.is-open ? "M1 6.5 L6 1.5 L11 6.5" : "M1 1.5 L6 6.5 L11 1.5";
-            }
+            viewbox-width: 14; viewbox-height: 9;
+            stroke: !root.available ? #888 : root.highlighted ? Theme.accent
+                : root.toolbar-field ? white : Theme.secondary;
+            stroke-width: 1.8px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            commands: popup.is-open ? "M1.5 7 L7 1.5 L12.5 7" : "M1.5 2 L7 7.5 L12.5 2";
         }
     }
     focus := FocusScope {
