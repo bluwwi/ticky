@@ -1,4 +1,4 @@
-import "../assets/fonts/Geist-Variable.ttf";
+import "../assets/fonts/Geist-Latin.ttf";
 import "../assets/fonts/GeistMono-Variable.ttf";
 import { Palette, ScrollView, Slider } from "std-widgets.slint";
 
@@ -419,6 +419,7 @@ component Adjustment inherits HorizontalLayout {
     Text {
         text: (root.minimum < 0 && round(root.value) > 0 ? "+" : "") + round(root.value) + root.unit;
         width: 68px;
+        font-family: "Geist Mono";
         font-size: root.volume ? 19px : 16px;
         font-weight: 750;
         color: Theme.text;
@@ -982,6 +983,7 @@ export component AppWindow inherits Window {
                     Penguin { width: 38px; height: 38px; cross-axis-self-alignment: center; }
                     Text {
                         text: "Ticky";
+                        font-family: "Geist Mono";
                         font-size: 26px;
                         letter-spacing: -1px;
                         font-weight: 800;
