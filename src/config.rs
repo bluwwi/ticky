@@ -74,7 +74,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             active_pack: crate::packs::DEFAULT_PACK.to_owned(),
-            mouse_pack: crate::packs::DEFAULT_PACK.to_owned(),
+            mouse_pack: crate::packs::DEFAULT_MOUSE_PACK.to_owned(),
             mouse_volume: None,
             mouse_profiles: BTreeMap::new(),
             sound_enabled: true,
@@ -184,6 +184,13 @@ mod tests {
             let text = format!("[playback]\nvolume = {value}");
             assert_eq!(Config::from_toml(&text).playback.volume, expected);
         }
+    }
+
+    #[test]
+    fn fresh_settings_choose_independent_sounds() {
+        let config = Config::from_toml("");
+        assert_eq!(config.active_pack, "ember");
+        assert_eq!(config.mouse_pack, "custard");
     }
 
     #[test]

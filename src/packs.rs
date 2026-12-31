@@ -1,7 +1,9 @@
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
-pub const DEFAULT_PACK: &str = "orange";
+// IDs stay stable when a device's display name changes.
+pub const DEFAULT_PACK: &str = "ember";
+pub const DEFAULT_MOUSE_PACK: &str = "custard";
 
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Sounds {
@@ -135,7 +137,7 @@ pub fn load_packs() -> Vec<Pack> {
         }
     }
 
-    // Startup and reload fall back to the first pack if a saved ID is missing.
+    // Show the default keyboard first, followed by the remaining banks.
     packs.sort_by_key(|pack| {
         (
             pack.manifest.id != DEFAULT_PACK,

@@ -48,6 +48,10 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         packs[0].manifest.id,
         crate::config::Config::default().active_pack
     );
+    assert_eq!(index_of(&packs, "missing", packs::DEFAULT_PACK), 0);
+    let mouse = index_of(&packs, "missing", packs::DEFAULT_MOUSE_PACK);
+    assert_eq!(packs[mouse].manifest.id, config.mouse_pack);
+    assert_eq!(index_of(&[], "missing", packs::DEFAULT_MOUSE_PACK), 0);
     window.set_current_pack(0);
     let mut state = audio::OutputState {
         devices: vec![
@@ -429,7 +433,7 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     show_settings(&window, &config);
     assert_eq!(window.get_pitch(), 0.);
     assert_eq!(window.get_volume(), 64.);
-    config.active_pack = "orange".into();
+    config.active_pack = packs::DEFAULT_PACK.into();
     show_settings(&window, &config);
     assert_eq!(window.get_pitch(), 3.);
     window.set_page(0);

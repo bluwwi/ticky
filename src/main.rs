@@ -47,14 +47,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let keys = keyboard::layout(window.get_full_size_keyboard());
     window.set_keys(ModelRc::new(VecModel::from(keys)));
 
-    let active = index_of(&loaded, &config.active_pack);
+    let active = index_of(&loaded, &config.active_pack, packs::DEFAULT_PACK);
 
     window.set_sound_enabled(config.sound_enabled);
     window.set_muted(config.muted);
     window.set_autostart_enabled(autostart);
     set_pack_model(&window, &loaded);
     window.set_current_pack(active as i32);
-    let mouse = index_of(&loaded, &config.mouse_pack);
+    let mouse = index_of(&loaded, &config.mouse_pack, packs::DEFAULT_MOUSE_PACK);
     window.set_current_mouse(mouse as i32);
     if let Some(pack) = loaded.get(mouse) {
         config.mouse_pack.clone_from(&pack.manifest.id);
@@ -210,8 +210,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
             let mut config = settings.borrow_mut();
             let reloaded = packs::load_packs();
-            let keyboard = index_of(&reloaded, &config.active_pack);
-            let mouse = index_of(&reloaded, &config.mouse_pack);
+            let keyboard = index_of(&reloaded, &config.active_pack, packs::DEFAULT_PACK);
+            let mouse = index_of(&reloaded, &config.mouse_pack, packs::DEFAULT_MOUSE_PACK);
             set_pack_model(&window, &reloaded);
             window.set_current_pack(keyboard as i32);
             window.set_current_mouse(mouse as i32);
@@ -370,10 +370,11 @@ fn show_output(window: &AppWindow, state: audio::OutputState) {
     );
 }
 
-fn index_of(packs: &[packs::Pack], id: &str) -> usize {
+fn index_of(packs: &[packs::Pack], id: &str, default: &str) -> usize {
     packs
         .iter()
         .position(|pack| pack.manifest.id == id)
+        .or_else(|| packs.iter().position(|pack| pack.manifest.id == default))
         .unwrap_or(0)
 }
 
