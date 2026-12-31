@@ -256,7 +256,7 @@ impl AudioHandle {
 struct Output {
     device: WasapiDevice,
     _stream: rodio::OutputStream,
-    handle: rodio::OutputStreamHandle,
+    mixer: Arc<rodio::dynamic_mixer::DynamicMixerController<f32>>,
 }
 
 // Resolve the Windows endpoint directly, even if two devices share a display name.
@@ -302,13 +302,17 @@ fn refresh(selected: Option<&str>, output: &mut Option<Output>) -> OutputState {
         {
             return true;
         }
-        let Some((stream, handle)) = open_device(&device.clone().into()) else {
+        let Some((stream, handle, format)) = open_device(&device.clone().into()) else {
             return false;
         };
+        let (mixer, master) = Master::new(format.sample_rate().0);
+        if handle.play_raw(master).is_err() {
+            return false;
+        }
         *output = Some(Output {
             device: device.clone(),
             _stream: stream,
-            handle,
+            mixer,
         });
         true
     });
@@ -372,9 +376,7 @@ fn audio_loop(
             AudioCommand::Play(hit) => {
                 if let Some(active) = output.as_ref() {
                     if let Some(voice) = Voice::start(hit, &voices) {
-                        if let Err(err) = active.handle.play_raw(voice) {
-                            eprintln!("ticky: playback failed: {err}");
-                        }
+                        active.mixer.add(voice);
                     }
                 }
             }
@@ -385,7 +387,11 @@ fn audio_loop(
 
 fn open_device(
     device: &rodio::cpal::Device,
-) -> Option<(rodio::OutputStream, rodio::OutputStreamHandle)> {
+) -> Option<(
+    rodio::OutputStream,
+    rodio::OutputStreamHandle,
+    rodio::cpal::SupportedStreamConfig,
+)> {
     use rodio::cpal::traits::DeviceTrait;
 
     if let Ok(ranges) = device.supported_output_configs() {
@@ -419,7 +425,7 @@ fn open_device(
                         rate,
                         format
                     );
-                    return Some(pair);
+                    return Some((pair.0, pair.1, config));
                 }
             }
         }
@@ -428,7 +434,7 @@ fn open_device(
     match rodio::OutputStream::try_from_device(device) {
         Ok(pair) => {
             eprintln!("ticky: output {:?} default config", device.name());
-            Some(pair)
+            Some((pair.0, pair.1, device.default_output_config().ok()?))
         }
         Err(err) => {
             eprintln!("ticky: output {:?} failed: {err}", device.name());
