@@ -426,15 +426,23 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
         click(491., y);
         key(edge.into());
     };
-    tune(312., Key::Home);
+    tune(336., Key::Home);
     assert_eq!(window.get_tone(), -100.);
-    tune(378., Key::End);
+    tune(402., Key::End);
     assert_eq!(window.get_pitch(), 12.);
-    tune(444., Key::Home);
+    tune(468., Key::Home);
     assert_eq!(window.get_spread(), 0.);
     key(Key::RightArrow.into());
     assert_eq!(window.get_spread(), 1.);
-    click(825., 253.);
+    // The description is part of the switch, as is the toggle on its right.
+    click(85., 569.);
+    assert!(!window.get_smoothing());
+    click(855., 557.);
+    assert!(window.get_smoothing());
+    click(85., 548.);
+    assert!(!window.get_smoothing());
+    click(825., 275.);
+    assert!(window.get_smoothing());
     assert_eq!(window.get_tone(), 0.);
     assert_eq!(window.get_pitch(), 0.);
     assert_eq!(window.get_spread(), 45.);
