@@ -51,6 +51,13 @@ fn sound_lists_previews_settings_and_output_follow_the_active_device() {
     assert_eq!(index_of(&packs, "missing", packs::DEFAULT_PACK), 0);
     let mouse = index_of(&packs, "missing", packs::DEFAULT_MOUSE_PACK);
     assert_eq!(packs[mouse].manifest.id, config.mouse_pack);
+    let label = |index| window.get_sound_names().row_data(index).unwrap();
+    assert_eq!(label(0), "Penguin");
+    assert_eq!(label(mouse), "Cream Linear");
+    window.set_editing_mouse(true);
+    assert_eq!(label(0), "Ember");
+    assert_eq!(label(mouse), "Custard");
+    window.set_editing_mouse(false);
     assert_eq!(index_of(&[], "missing", packs::DEFAULT_MOUSE_PACK), 0);
     window.set_current_pack(0);
     let mut state = audio::OutputState {

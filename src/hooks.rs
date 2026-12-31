@@ -784,6 +784,7 @@ mod tests {
     fn each_choice_has_keyboard_and_mouse_audio() {
         let packs = crate::packs::load_packs();
         let mut names = HashSet::new();
+        let mut keyboard_names = HashSet::new();
         let mut ids = HashSet::new();
         let mut keys = HashSet::new();
         let mut mouse = HashSet::new();
@@ -792,6 +793,8 @@ mod tests {
                 continue;
             }
             assert!(names.insert(&pack.manifest.name));
+            assert!(keyboard_names.insert(pack.manifest.keyboard_label()));
+            assert_ne!(pack.manifest.keyboard_label(), pack.manifest.name);
             assert!(ids.insert(&pack.manifest.id));
             let samples = SampleSet::from_pack(pack);
             let pointer = PointerSamples::from_pack(pack);

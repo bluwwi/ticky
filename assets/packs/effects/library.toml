@@ -135,184 +135,221 @@ color = "bda1ff"
 [[clips]]
 id = "glass_001"
 name = "Crystal"
+keyboard_name = "Crystal Tap"
 color = "80d9ed"
 
 [[clips]]
 id = "glass_002"
 name = "Frost"
+keyboard_name = "Frosted Glass"
 color = "80d9ed"
 
 [[clips]]
 id = "glass_003"
 name = "Prism"
+keyboard_name = "Glass Ping"
 color = "80d9ed"
 
 [[clips]]
 id = "glass_004"
 name = "Chalice"
+keyboard_name = "Goblet Tap"
 color = "80d9ed"
 
 [[clips]]
 id = "glass_005"
 name = "Dewdrop"
+keyboard_name = "Glass Drop"
 color = "80d9ed"
 
 [[clips]]
 id = "glass_006"
 name = "Shard"
+keyboard_name = "Glass Snap"
 color = "80d9ed"
 
 [[clips]]
 id = "back_001"
 name = "Step"
+keyboard_name = "Back Step"
 color = "dfb8ff"
 
 [[clips]]
 id = "back_002"
 name = "Return"
+keyboard_name = "Return Tap"
 color = "dfb8ff"
 
 [[clips]]
 id = "back_003"
 name = "Skip"
+keyboard_name = "Skip Back"
 color = "dfb8ff"
 
 [[clips]]
 id = "back_004"
 name = "Hop"
+keyboard_name = "Hop Back"
 color = "dfb8ff"
 
 [[clips]]
 id = "drop_001"
 name = "Raindrop"
+keyboard_name = "Raindrop Tap"
 color = "a2d887"
 
 [[clips]]
 id = "drop_002"
 name = "Bubble"
+keyboard_name = "Bubble Pop"
 color = "a2d887"
 
 [[clips]]
 id = "drop_003"
 name = "Plop"
+keyboard_name = "Water Plop"
 color = "a2d887"
 
 [[clips]]
 id = "drop_004"
 name = "Ripple"
+keyboard_name = "Water Ripple"
 color = "a2d887"
 
 [[clips]]
 id = "select_001"
 name = "Beacon"
+keyboard_name = "Beacon Select"
 color = "feb686"
 
 [[clips]]
 id = "select_002"
 name = "Cursor"
+keyboard_name = "Cursor Select"
 color = "feb686"
 
 [[clips]]
 id = "select_003"
 name = "Marker"
+keyboard_name = "Marker Select"
 color = "feb686"
 
 [[clips]]
 id = "select_004"
 name = "Orbit"
+keyboard_name = "Orbit Select"
 color = "feb686"
 
 [[clips]]
 id = "select_005"
 name = "Tap"
+keyboard_name = "Selection Tap"
 color = "feb686"
 
 [[clips]]
 id = "select_007"
 name = "Pulse"
+keyboard_name = "Pulse Select"
 color = "feb686"
 
 [[clips]]
 id = "select_008"
 name = "Dashpad"
+keyboard_name = "Pad Select"
 color = "feb686"
 
 [[clips]]
 id = "scratch_001"
 name = "Slate"
+keyboard_name = "Slate Scratch"
 color = "f99382"
 
 [[clips]]
 id = "scratch_002"
 name = "Chalk"
+keyboard_name = "Chalk Scratch"
 color = "f99382"
 
 [[clips]]
 id = "scratch_003"
 name = "Canvas"
+keyboard_name = "Canvas Scratch"
 color = "f99382"
 
 [[clips]]
 id = "pluck_001"
 name = "String"
+keyboard_name = "String Pluck"
 color = "c6adff"
 
 [[clips]]
 id = "pluck_002"
 name = "Pizzicato"
+keyboard_name = "Short Pluck"
 color = "c6adff"
 
 [[clips]]
 id = "bong_001"
 name = "Bell"
+keyboard_name = "Bell Strike"
 color = "ffc764"
 
 [[clips]]
 id = "close_001"
 name = "Shutter"
+keyboard_name = "Shutter Close"
 color = "8cbeff"
 
 [[clips]]
 id = "close_002"
 name = "Case"
+keyboard_name = "Case Close"
 color = "8cbeff"
 
 [[clips]]
 id = "close_003"
 name = "Cover"
+keyboard_name = "Lid Close"
 color = "8cbeff"
 
 [[clips]]
 id = "close_004"
 name = "Hatch"
+keyboard_name = "Hatch Close"
 color = "8cbeff"
 
 [[clips]]
 id = "minimize_001"
 name = "Dusk"
+keyboard_name = "Low Fade"
 color = "90dcbf"
 
 [[clips]]
 id = "minimize_002"
 name = "Slide"
+keyboard_name = "Slide Down"
 color = "90dcbf"
 
 [[clips]]
 id = "minimize_003"
 name = "Drift"
+keyboard_name = "Drift Down"
 color = "90dcbf"
 
 [[clips]]
 id = "maximize_001"
 name = "Dawn"
+keyboard_name = "Rising Tone"
 color = "ffbb86"
 
 [[clips]]
 id = "maximize_002"
 name = "Lift"
+keyboard_name = "Slide Up"
 color = "ffbb86"
 
 [[clips]]
 id = "maximize_003"
 name = "Flare"
+keyboard_name = "Bright Rise"
 color = "ffbb86"
