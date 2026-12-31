@@ -116,7 +116,7 @@ component SwitchRow inherits Control {
             cross-axis-self-alignment: center;
             height: 22px;
             border-radius: 11px;
-            background: root.checked ? (root.on-black ? Theme.accent : Theme.text)
+            background: root.checked ? (root.on-black || root.detailed ? Theme.accent : Theme.text)
                 : root.on-black ? #535353 : root.hovered ? #77756f : #99978f;
             animate background { duration: 120ms; }
             Rectangle {
@@ -1246,11 +1246,13 @@ export component AppWindow inherits Window {
                     Rectangle { height: 1px; background: Theme.edge; }
                     if !root.editing-mouse: SwitchRow {
                         label: "Fast typing smoothing";
+                        description: "Shortens overlapping taps and skips key releases when you type quickly.";
+                        background: transparent;
                         checked: root.smoothing;
                         activate => { root.smoothing = !root.smoothing; root.apply(); }
                     }
-                    Text {
-                        text: root.editing-mouse ? "Click and scroll styles can be adjusted separately in Settings." : "Reduces overlapping taps and skips releases during rapid typing.";
+                    if root.editing-mouse: Text {
+                        text: "Adjust click and scroll styles separately in Settings.";
                         color: Theme.secondary;
                         font-size: 12px;
                         wrap: word-wrap;
