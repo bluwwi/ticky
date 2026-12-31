@@ -382,8 +382,12 @@ mod tests {
     use super::*;
 
     fn test_clip() -> Clip {
-        let wav = include_bytes!("../assets/packs/effects/click_002.wav");
-        Clip::wav(wav.to_vec()).unwrap()
+        // Keep more than 10 ms of audio even at double speed. Short clicks
+        // would end before the pitch test exercises the frame limit.
+        Clip {
+            samples: vec![0.5; 2_048].into(),
+            rate: 44_100,
+        }
     }
 
     #[test]
