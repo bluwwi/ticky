@@ -1202,21 +1202,36 @@ export component AppWindow inherits Window {
                             overflow: elide;
                             horizontal-stretch: 1;
                         }
-                        Control {
-                            width: 102px;
+                        reset-tuning := Control {
+                            width: 138px;
                             label: "Reset tuning";
+                            border-radius: 10px;
+                            background: self.down ? Theme.accent : self.hovered ? #303030 : Theme.text;
                             activate => {
                                 root.tone = 0; root.pitch = 0;
                                 root.spread = 45; root.smoothing = true;
                                 root.apply();
                             }
-                            Text {
-                                text: "Reset tuning";
-                                color: Theme.text;
-                                font-weight: 650;
-                                font-size: 13px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 8px;
+                                Path {
+                                    width: 17px; height: 17px;
+                                    cross-axis-self-alignment: center;
+                                    viewbox-width: 24; viewbox-height: 24;
+                                    stroke: reset-tuning.down ? white : Theme.accent;
+                                    stroke-width: 1.8px;
+                                    stroke-line-cap: round;
+                                    stroke-line-join: round;
+                                    commands: "M3 4V10H9 M3.5 10A8.5 8.5 0 1 1 5 17";
+                                }
+                                Text {
+                                    text: "Reset tuning";
+                                    color: white;
+                                    font-weight: 600;
+                                    font-size: 14px;
+                                    vertical-alignment: center;
+                                }
                             }
                         }
                     }
