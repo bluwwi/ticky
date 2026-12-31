@@ -1,5 +1,5 @@
 # Run from PowerShell on Windows x64 with Rust MSVC, the Windows SDK and NSIS 3.
-param([string]$MakeNSIS = 'makensis.exe')
+param([string]$MakeNSIS = 'makensis.exe', [switch]$EffectsOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
@@ -37,10 +37,26 @@ try {
     }
     # Only include clips explicitly named in the CC0 effects catalog.
     $clips = Select-String -Path assets\packs\effects\library.toml -Pattern '^id = "([a-z0-9_]+)"$'
-    if ($clips.Count -ne 60) { throw 'Expected 60 catalog effects' }
+    if ($clips.Count -ne 59) { throw 'Expected 59 catalog effects' }
     foreach ($clip in $clips) {
         $file = 'assets\packs\effects\' + $clip.Matches[0].Groups[1].Value + '.wav'
         $payload.Add($file, $file)
+    }
+    $soundCount = $clips.Count
+    $setupName = "Ticky-$version-windows-x64-setup.exe"
+    $packDirs = @()
+    if (!$EffectsOnly) {
+        $setupName = "Ticky-$version-windows-x64-personal-setup.exe"
+        $banks = @('bamboo', 'custard', 'eclipse', 'ember', 'glacier', 'harbor',
+                   'lagoon', 'mist', 'rivet', 'sonata', 'velvet', 'walnut')
+        foreach ($bank in $banks) {
+            $packDirs += "assets\packs\$bank"
+            foreach ($name in 'pack.toml', 'keys.tkb') {
+                $file = "assets\packs\$bank\$name"
+                $payload.Add($file, $file)
+            }
+        }
+        $soundCount += $banks.Count
     }
     $imports = & $vs.FullName /nologo /dependents $exe.FullName
     if ($LASTEXITCODE) { throw 'Could not inspect dependencies' }
@@ -63,10 +79,13 @@ try {
         $install += '  File "/oname=' + (Split-Path -Leaf $path) + '" "' + $source + '"'
         $remove += '  Delete "$INSTDIR\' + $path + '"'
     }
+    foreach ($dir in $packDirs) {
+        $remove += '  RMDir "$INSTDIR\' + $dir + '"'
+    }
     ($install + '!macroend' + $remove + '!macroend') | Set-Content target\package\files.nsh -Encoding UTF8
-    & $compiler /V2 "/DAPP_VERSION=$version" installer\ticky.nsi
+    & $compiler /V2 "/DAPP_VERSION=$version" "/DSETUP_NAME=$setupName" "/DSOUND_COUNT=$soundCount" installer\ticky.nsi
     if ($LASTEXITCODE) { throw 'NSIS compilation failed' }
-    $setup = Get-Item "dist\Ticky-$version-windows-x64-setup.exe"
+    $setup = Get-Item "dist\$setupName"
     $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $($setup.Name)" | Set-Content -Encoding Ascii -Path ($setup.FullName + '.sha256')
     Write-Output "Built $($setup.FullName) ($($payload.Count) files)"

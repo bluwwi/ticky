@@ -15,8 +15,10 @@ From the repository root, run the following in PowerShell. If NSIS is on your PA
 
 The build writes a versioned, unsigned x64 setup executable and its SHA-256 checksum to `dist`. The test extracts that executable into a fresh directory under `target` without registering the app or launching it. It checks file hashes, version metadata, the number of sound clips and the runtime. To check the interactive wizard, startup setting and removal, use a separate Windows test account.
 
-## Release contents
+## Installer contents
 
-Only WAV files listed in the Kenney [effects catalog](../assets/packs/effects/library.toml) are packaged. The installer also includes the effects credits, Geist font license and Octicons license. Keep the personal-use Orange recordings, imported keyboard banks and original ZIP files out of distributed packages.
+The default personal build includes 12 keyboard banks and 59 effects. Its filename ends in *-personal-setup.exe. Fresh installations start with Penguin on the keyboard and Custard on the mouse. Keep this build local unless you have redistribution permission for the imported recordings.
+
+For a package with just the 59 Kenney effects, pass `-EffectsOnly` to both commands above. This variant also works from a release source archive without the banks. Both builds include the effects credits, Geist font license and Octicons license.
 
 Run `cargo test --locked` in a full checkout before release. Tests that check development recordings require those optional packs. The exported release sources omit them. Verify the release tag points to the tested commit, then attach the installer and matching checksum to the same GitHub release.

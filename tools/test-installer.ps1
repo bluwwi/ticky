@@ -1,9 +1,11 @@
 # Check the shipping installer without changing Start menu entries, startup or settings.
+param([switch]$EffectsOnly)
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     $version = (Select-String -Path Cargo.toml -Pattern '^version = "(\d+\.\d+\.\d+)"$').Matches[0].Groups[1].Value
-    $setup = Get-Item "dist\Ticky-$version-windows-x64-setup.exe"
+    $suffix = if (!$EffectsOnly) { 'personal-setup' } else { 'setup' }
+    $setup = Get-Item "dist\Ticky-$version-windows-x64-$suffix.exe"
     $hash = (Get-FileHash $setup.FullName).Hash.ToLowerInvariant()
     if ((Get-Content ($setup.FullName + '.sha256')) -ne "$hash  $($setup.Name)") { throw 'Setup checksum mismatch' }
     if ($setup.VersionInfo.ProductVersion -ne $version) { throw 'Wrong setup version' }
@@ -22,6 +24,15 @@ try {
         $name = 'assets\packs\effects\' + $file.Name
         $expected[$name] = $file.FullName
     }
+    if (!$EffectsOnly) {
+        $banks = Get-ChildItem assets\packs\*\keys.tkb -File
+        if ($banks.Count -ne 12) { throw 'Expected 12 keyboard banks in the checkout' }
+        foreach ($bank in $banks) {
+            $folder = "assets\packs\$($bank.Directory.Name)"
+            $expected["$folder\keys.tkb"] = $bank.FullName
+            $expected["$folder\pack.toml"] = "$folder\pack.toml"
+        }
+    }
     foreach ($name in $expected.Keys) {
         $path = Join-Path $dir.FullName $name
         if ((Get-FileHash -LiteralPath $path).Hash -ne (Get-FileHash -LiteralPath $expected[$name]).Hash) {
@@ -35,11 +46,13 @@ try {
         throw 'MSVC runtime mismatch'
     }
     if ($files.Count -ne ($expected.Count + 1)) { throw 'Unexpected files in installer' }
-    if (($files | Where-Object Extension -eq '.wav').Count -ne 60) { throw 'Unexpected sound count' }
+    $effects = Get-ChildItem (Join-Path $dir.FullName 'assets\packs\effects') -Filter '*.wav' -File
+    if ($effects.Count -ne 59) { throw 'Unexpected effects count' }
     if ((Get-Item (Join-Path $dir.FullName 'ticky.exe')).VersionInfo.ProductVersion -ne $version) {
         throw 'Wrong app version'
     }
-    Write-Output "Verified $($files.Count) files, including 60 WAV clips and $($runtime.Name), in $($dir.FullName)"
+    $packs = @(Get-ChildItem -Path "$($dir.FullName)\assets\packs\*\pack.toml" -File)
+    Write-Output "Verified $($files.Count) files, including 59 effects, $($packs.Count) packs and $($runtime.Name), in $($dir.FullName)"
 } finally {
     Pop-Location
 }

@@ -7,7 +7,7 @@ Unicode true
 !include "..\target\package\files.nsh"
 
 Name "Ticky"
-OutFile "..\dist\Ticky-${APP_VERSION}-windows-x64-setup.exe"
+OutFile "..\dist\${SETUP_NAME}"
 InstallDir "$LOCALAPPDATA\Programs\Ticky"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -27,7 +27,7 @@ VIAddVersionKey "LegalCopyright" "Ticky contributors"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\ticky.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open Ticky"
-!define MUI_WELCOMEPAGE_TEXT "Install Ticky for your Windows account, with 60 keyboard and mouse sounds.$\r$\n$\r$\nIf Ticky is running, choose Quit Ticky from its menu before continuing."
+!define MUI_WELCOMEPAGE_TEXT "Install Ticky for your Windows account, with ${SOUND_COUNT} keyboard and mouse sounds.$\r$\n$\r$\nIf Ticky is running, choose Quit Ticky from its menu before continuing."
 !insertmacro MUI_PAGE_WELCOME
 Page custom OptionsCreate OptionsLeave
 !insertmacro MUI_PAGE_INSTFILES
@@ -80,6 +80,29 @@ FunctionEnd
 
 Section "Install"
   SetShellVarContext current
+  ; Remove only the retired files from a previous Ticky install.
+  StrCmp $ExtractOnly 1 copy
+  IfFileExists "$INSTDIR\ticky.exe" 0 copy
+  Delete "$INSTDIR\assets\packs\effects\click_001.wav"
+  Delete "$INSTDIR\assets\packs\orange\pack.toml"
+  Delete "$INSTDIR\assets\packs\orange\CREDITS.md"
+  Delete "$INSTDIR\assets\packs\orange\mouse\left-1.wav"
+  Delete "$INSTDIR\assets\packs\orange\mouse\left-2.wav"
+  Delete "$INSTDIR\assets\packs\orange\mouse\right-1.wav"
+  Delete "$INSTDIR\assets\packs\orange\mouse\right-2.wav"
+  StrCpy $0 1
+  remove_sample:
+    IntFmt $1 "%02d" $0
+    Delete "$INSTDIR\assets\packs\orange\samples\down-$1.wav"
+    IntCmp $0 13 samples_done
+    Delete "$INSTDIR\assets\packs\orange\samples\up-$1.wav"
+    IntOp $0 $0 + 1
+    Goto remove_sample
+  samples_done:
+  RMDir "$INSTDIR\assets\packs\orange\mouse"
+  RMDir "$INSTDIR\assets\packs\orange\samples"
+  RMDir "$INSTDIR\assets\packs\orange"
+  copy:
   !insertmacro InstallFiles
   StrCmp $ExtractOnly 1 done
   WriteUninstaller "$INSTDIR\uninstall.exe"
