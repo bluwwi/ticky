@@ -132,9 +132,8 @@ component Keycap inherits Rectangle {
     accessible-enabled: root.interactive;
     accessible-action-default => { if root.interactive { root.press(); root.hit(true); } }
     in property <color> tint;
-    // Keep legends readable as a dark key animates to orange and back.
-    private property <color> ink: root.face.red < 155 ? white
-        : root.tint == Theme.key-light ? #101f33 : #10151b;
+    // Change ink with the animated face, including the return from a press.
+    private property <color> ink: root.face.green < 165 ? white : #101f33;
     in property <bool> interactive: true;
     callback hit(bool);
     // Brief clicks still travel all the way down. The sound fires on contact.
